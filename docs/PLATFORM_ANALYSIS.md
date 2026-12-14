@@ -1,6 +1,10 @@
 # Analýza: sestavování webů z balíčků Clown přes `clown/platform`
 
-> **Stav: návrh (analýza), nic z popsaného cílového stavu zatím neexistuje.**
+> **Stav: návrh (analýza), implementace začala.** Část cílového stavu
+> existuje lokálně a necommitnutá (`clown-dev`, CI addonů, zamčení adminu
+> v `clown-core`). Přesný stav po úkolech je v
+> [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) (Stav k 2026-12-14). Kapitola 1
+> popisuje stav repozitářů na GitHubu (`main`).
 > Dokument popisuje, jak sestavovat více webů (`clown-web`, `url-shortener`, …)
 > nad sdílenou vrstvou, aby se v každém webu řešil **jen frontend** a
 > administrace, Docker a build zůstaly na jednom místě. Navazuje na
@@ -19,6 +23,10 @@
 Chceme provozovat více webů postavených na Clown CMS (dnes `clown-web` a
 `url-shortener`, další přibudou) tak, aby se **v každém webu řešil jen
 frontend**. Všechno ostatní má být jedno sdílené místo.
+
+**Hlavní cíl je systém, který staví weby z balíčků**: změna se udělá jednou
+v balíčku a rozšíří se do všech webů (rollout, 3.11). Body níže z toho
+vycházejí.
 
 **Co požadujeme**
 
@@ -44,8 +52,10 @@ administrace a infrastruktury nerostla s počtem webů.
 
 - Změna administrace se dělá na jednom místě (core, platforma, assets) a do
   webů se dostane aktualizací balíčku. Změna Dockeru se dělá na jednom místě
-  (`clown-dev`) a do webů se dostane aktualizací `clown-dev` (git pull nebo
-  nová verze image). V obou případech bez zásahu do kódu webu.
+  (`clown-dev`) a do webů se dostane aktualizací `clown-dev` (git pull). V obou
+  případech bez zásahu do kódu webu.
+- Vydaná změna balíčku se do všech webů dostane jedním příkazem
+  (`clown rollout`, 3.11).
 - Nový web vznikne z tenkého základu (`composer.json`, konfigurace, front) a
   nemusí kopírovat administraci, Docker ani build.
 - Web nemůže administraci přebít ani změnit, jen ji nastavit (název, logo,
@@ -55,9 +65,9 @@ administrace a infrastruktury nerostla s počtem webů.
 **Přijatý kompromis**
 
 Změna na jednom místě se do webů nedostane okamžitě. U administrace se vydá
-nová verze balíčku a ve webech se spustí `composer update` (a build assetů,
-viz 3.6). U Dockeru se aktualizuje `clown-dev` (git pull nebo nová verze
-image), `composer update` se ho netýká. Při vývoji to jde obejít
+nová verze balíčku a ve webech se spustí `composer update` a build assetů
+(3.6); obojí udělá pro všechny weby `clown rollout` (3.11). U Dockeru se
+aktualizuje `clown-dev` (git pull), `composer update` se ho netýká. Při vývoji to jde obejít
 lokálním `path` repozitářem se symlinkem. V produkci je to vědomé vydání, takže
 se administrace nerozbije všem webům najednou bez vědomí správce.
 
@@ -122,8 +132,11 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
   plánovaný stav. Komentáře v addonech (`clown-gallery`, `clown-affiliate-shorturl`),
   že addon mapping zaregistrovat neumí, jsou zastaralé: nainstalovaný
   `nettrine/orm` (v0.10.1) má `Nettrine\ORM\DI\Helpers\MappingHelper`, který to
-  umožňuje přímo z extension. Pozor i na `repositories` s cestou `/clown-core`
-  natvrdo v `composer.json` addonu.
+  umožňuje přímo z extension.
+- **Addony mají natvrdo lokální cesty.** Šestnáct addonů má v `composer.json`
+  `path` repozitáře `/clown-*` (`post` a `reviews` po čtyřech). Mimo stroj
+  autora nejdou nainstalovat bez úprav; CI je proto za běhu nahrazuje `vcs`
+  zdroji.
 
 ## 2. Předpoklady
 
@@ -194,7 +207,7 @@ entity zůstává v balíčku té entity.
 | `RouterFactory`, obecný `SeedCommand`, `AssetManifestResolver` | `clown/platform` | Dnes shodné v obou webech. |
 | Zdroje admin JS/CSS core a webpack preset | `clown-core-assets` | Viz 3.6. |
 | Admin JS addonu | balíček addonu (`assets/admin/`) | Deklaruje `extra.clown.adminEntry`, do bundlu se zapojí generovaným entry (3.6). |
-| Docker: php image, nginx šablona, compose fragment, wrapper `clown` | `clown-dev` | Aktualizuje se přes git nebo publikovaný image, ne přes composer (viz 3.8). |
+| Docker: php image, nginx šablona, compose fragment, wrapper `clown` | `clown-dev` | Aktualizuje se přes git (checkout `clown-dev`), ne přes composer (viz 3.8). |
 | Sdílená dev infrastruktura (proxy, DB, phpMyAdmin) | `clown-dev` | Běží jednou pro všechny weby. |
 | Front presentery, šablony a assety | web | Design je právě to, co se liší. |
 | Branding, název, DB, volba addonů | web (`config/site.neon`) | |
@@ -434,7 +447,7 @@ balíčků. Alternativa: ponechat npm balíčky a generovat navíc seznam do
 v šablonách je volitelné rozšíření pro menší bundle. `reviews-assets` je front
 JS, který si zapojuje web podle potřeby, protože front je jeho doména.
 
-**Doporučení:** začít variantou A, která okamžitě odstraní duplicitní wiring.
+**Rozhodnuto:** začít variantou A, která okamžitě odstraní duplicitní wiring.
 O přechodu na B/C rozhodnout po krátkém spiku (velikost CSS, způsob doručení
 do `www/`). `clown/platform` je PHP balíček a nemá obsahovat Node toolchain.
 
@@ -467,17 +480,20 @@ a compose z `vendor` nemohou existovat dřív, než je potřeba (slepice a vejce
 
 `clown-dev` obsahuje:
 
-- sdílený stack: reverzní proxy (Traefik/Caddy), MariaDB, phpMyAdmin. Běží
+- sdílený stack: reverzní proxy (Traefik), MariaDB, phpMyAdmin. Běží
   jednou pro všechny weby,
-- php image a nginx šablonu,
+- php image (nginx a php-fpm v jednom kontejneru) a node image,
 - compose fragment pro web a wrapper `clown` (init, up, build …).
 
 Každý web má jen vlastní `php` kontejner v sdílené síti a je dostupný jako
-`clown-web.localhost`, `url-shortener.localhost`. Nový nástroj (Mailpit,
-Redis…) se přidá do stacku jednou. Změna se do webů dostane aktualizací
-`clown-dev` (git pull) nebo novou verzí publikovaného image. Který ze dvou
-způsobů (image v registry, nebo build z checkoutu `clown-dev`) se použije, se
-rozhodne při implementaci. Oba nepotřebují composer.
+`clown-web.localhost`, `url-shortener.localhost`. Web sám žádný
+`docker-compose.yml` nemá. Nginx je ve stejném kontejneru jako php-fpm,
+protože Traefik neumí FastCGI a samostatný kontejner `php` by v sdílené síti
+kolidoval jménem s `php` dalších webů. Node se spouští jen na build
+(`clown build`, `clown exec node`). Nový nástroj (Mailpit, Redis…) se přidá
+do stacku jednou. **Rozhodnuto:** změna se do webů dostane aktualizací
+checkoutu `clown-dev` (git pull); image se staví z checkoutu, ne z registry.
+Composer se toho netýká.
 
 Úkoly uvnitř kontejneru (`migrate`, `seed`, `addons:list`, `clown:assets:entry`)
 jsou konzolové příkazy v platformě (`bin/console`). Wrapper `clown` v
@@ -486,8 +502,9 @@ potom `npm run build` (3.6).
 
 **Databáze ve sdíleném stacku.** Každý web potřebuje vlastní databázi a
 uživatele. Dnes je název databáze pevný (`clownweb_coreonly`). Úkol `init`
-wrapperu `clown` proto databázi a uživatele pro web vytvoří (název z
-konfigurace webu) a údaje zapíše do jeho lokální konfigurace.
+wrapperu `clown` proto databázi a uživatele pro web vytvoří (název z názvu
+adresáře webu) a údaje zapíše do `config/local.neon` jako
+`parameters.doctrine.*`. Ten oba weby už načítají a je v jejich `.gitignore`.
 
 ### 3.9 Distribuce a verzování
 
@@ -500,8 +517,7 @@ konfigurace webu) a údaje zapíše do jeho lokální konfigurace.
 - Jeden privátní composer zdroj (Private Packagist, Satis nebo GitHub Packages)
   místo opakovaných VCS bloků a tokenů ve webech.
 - Lokální vývoj přes `path` repozitáře patří do konfigurace vývojáře, ne do
-  `composer.json` balíčků (`clown-affiliate-shorturl` má dnes natvrdo
-  `/clown-core`).
+  `composer.json` balíčků (dnes je má natvrdo 16 addonů, viz kapitola 1).
 
 ### 3.10 Nový web a skeleton („základní web“)
 
@@ -533,6 +549,36 @@ Protože weby vznikají znovu (kapitola 2), není skeleton poslední krok, ale
 **akceptační test platformy**: co v něm po sestavení zůstane navíc, patří do
 platformy nebo core. `clown-web` a `url-shortener` se z něj postaví znovu a
 staré repozitáře se smažou.
+
+### 3.11 Rollout: jedna změna do všech webů
+
+Kvůli tomuto kroku celá platforma vzniká. Cesta změny z balíčku do webů:
+
+1. **Vývoj.** Změna se dělá v balíčku. Web nebo skeleton ji vidí okamžitě
+   přes lokální `path` repozitář se symlinkem (konfigurace vývojáře, 3.9).
+2. **Vydání.** Po průchodu CI se balíček otaguje (semver, 3.9). Addony,
+   kterých se změna týká, CI testuje proti nové verzi core.
+3. **Rollout.** `clown rollout` v `clown-dev` projde seznam webů a v každém
+   spustí `clown update`:
+   - `composer update 'clown/*'` (v rámci povolených verzí v `composer.json` webu),
+   - smazání `temp/cache` (kapitola 2),
+   - `migrate` (3.7),
+   - build assetů (`clown:assets:entry` a `npm run build`, 3.6),
+   - smoke test webu.
+
+   Při chybě se web přeskočí a na konci se vypíše souhrn. Weby, které se
+   neaktualizovaly, zůstávají na předchozí verzi, protože se mění jen
+   `composer.lock`.
+4. **Commit.** Změněný `composer.lock` každého webu se commitne; produkční
+   nasazení ho převezme (mimo rozsah, kapitola 2).
+
+Seznam webů je lokální soubor v `clown-dev` (mimo git), protože weby žijí
+v různých adresářích. Weby, které nemají dostávat změny automaticky
+(například jiná hlavní verze core), se z rolloutu vynechají v seznamu nebo
+omezením verze v `composer.json`.
+
+Rollout potřebuje tagy (fáze 2), migrace v balíčcích (fáze 4) a build bez
+wiringu ve webu (fáze 6). Bez nich může `composer update` web rozbít.
 
 ## 4. Plusy
 
@@ -616,7 +662,9 @@ není co migrovat. Fáze 1–4 jsou podmínkou platformy; fáze 8 ověřuje cele
    tag pro presentery addonů, obrácené pořadí `PresenterFactory` pro modul
    `Admin` (3.4), zamčení šablon a autorizace se dvěma rolemi (3.5). Autorizace
    je podmínkou před přístupem dalších uživatelů do adminu a před zapnutím
-   citlivých addonů.
+   citlivých addonů. Zamčení adminu se smí dostat do `main` až po zavedení
+   verzí ve webech (krok 2): `clown-web` na `dev-main` dnes přebíjí admin
+   layout a po `composer update` by v debug režimu spadl.
 4. **Migrace v core a addonech** (3.7), včetně počátečních migrací a vlastního
    `Comparator`. Generují se až po přidání role na `User` (krok 3), aby je
    počáteční migrace jádra obsahovala.
@@ -632,7 +680,8 @@ není co migrovat. Fáze 1–4 jsou podmínkou platformy; fáze 8 ověřuje cele
 7. **Skeleton** `clown/web-skeleton` (3.10).
 8. **Znovu postavit `clown-web` a `url-shortener`** ze skeletonu a staré
    repozitáře archivovat. Co v nich po sestavení zbude navíc, patří do
-   platformy nebo core.
+   platformy nebo core. Přidat `clown update` a `clown rollout` (3.11) a
+   ověřit celý cyklus: změna v core → tag → rollout do obou webů.
 9. **Dokumentace a úklid.**
 
 ## 8. Otevřené otázky a rozhodnutí
@@ -645,11 +694,12 @@ krokům 1–4 z kapitoly 7.
 |---|---|---|---|
 | Rozsah autorizace | rozhodnuto | Dvě role (`admin`, `editor`), viz 3.5. | Do adminu budou chodit další lidé; jemnější model jde přidat později bez přepisu. |
 | Kde vznikne „základní web“ | rozhodnuto | Samostatný `clown/web-skeleton` (3.10). | Jeden composer balíček nemůže být zároveň knihovna a šablona projektu. Zadavatel souhlasí; původní představa „v `clown/platform`“ se opouští. Platforma zůstává knihovnou se vším sdíleným kódem, skeleton je jen malá šablona nového webu. |
-| Doručení Dockeru webům | doporučení | Build z checkoutu `clown-dev` (git pull). | Nejjednodušší a pro lokální vývoj stačí. Publikovaný image potřebuje registry a CI, což dává smysl až při produkčním nasazení v Dockeru (mimo rozsah). Lze změnit později (3.8). |
-| Má mít `clown/platform` povinně všechny addony? | doporučení | Core plus infrastrukturní addony (cache, revisions, front-extras), content addony si web vybírá. | Web nemá tahat addony, které nepoužívá. |
-| Kde žije admin JS addonů | doporučení | V composer balíčku addonu, samostatné npm `clown-*-assets` pro admin se sloučí (3.6). | Odpadá druhý správce balíčků. Alternativa: ponechat npm balíčky a generovat seznam do `package.json`. |
-| Varianta admin bundlu | doporučení | Začít variantou A (preset v `clown-core-assets`), o B/C rozhodnout po spiku (3.6). | Je to levný první krok, který nic neuzavírá. |
-| Privátní composer zdroj | doporučení | Odložit. Skeleton jednou zkopíruje blok `repositories` a token se řeší jednou. | Skutečný privátní zdroj (Private Packagist, Satis nebo GitHub Packages) se vyplatí, až bude webů víc. Veřejná Packagist distribuce je u licence `proprietary` a privátních repozitářů nepravděpodobná. |
+| Doručení Dockeru webům | rozhodnuto | Build z checkoutu `clown-dev` (git pull). | Nejjednodušší a pro lokální vývoj stačí. Publikovaný image potřebuje registry a CI, což dává smysl až při produkčním nasazení v Dockeru (mimo rozsah). Lze změnit později (3.8). |
+| Má mít `clown/platform` povinně všechny addony? | rozhodnuto | Core plus infrastrukturní addony (cache, revisions, front-extras), content addony si web vybírá. | Web nemá tahat addony, které nepoužívá. |
+| Kde žije admin JS addonů | rozhodnuto | V composer balíčku addonu, samostatné npm `clown-*-assets` pro admin se sloučí (3.6). | Odpadá druhý správce balíčků. Alternativa: ponechat npm balíčky a generovat seznam do `package.json`. |
+| Varianta admin bundlu | rozhodnuto | Začít variantou A (preset v `clown-core-assets`), o B/C rozhodnout po spiku (3.6). | Je to levný první krok, který nic neuzavírá. |
+| Privátní composer zdroj | rozhodnuto | Odložit. Skeleton jednou zkopíruje blok `repositories` a token se řeší jednou. | Skutečný privátní zdroj (Private Packagist, Satis nebo GitHub Packages) se vyplatí, až bude webů víc. Veřejná Packagist distribuce je u licence `proprietary` a privátních repozitářů nepravděpodobná. |
+| Jak rozšířit změnu balíčku do webů | rozhodnuto | `clown update` (jeden web) a `clown rollout` (všechny weby ze seznamu) v `clown-dev`, viz 3.11. | Je to hlavní cíl platformy. Wrapper už spouští úkoly v kontejneru webu, takže rollout je jen jejich posloupnost. Alternativa (Dependabot/Renovate PR do každého webu) dává smysl až s CI webů a produkčním nasazením. |
 
 ## 9. Co se musí ověřit při implementaci
 
@@ -785,3 +835,21 @@ Rozhodnutí zadavatele po páté kontrole:
 - **Plán:** postup implementace je rozepsaný v `PLATFORM_PLAN.md`. Pořadí
   v kapitole 7 je s ním srovnané (`clown-dev` první, autorizace před
   migracemi).
+
+Srovnání se skutečným stavem (2026-12-14, ověřeno na disku):
+
+- **Hlavní cíl** pojmenován výslovně: jedna změna v balíčku se rozšíří do
+  všech webů. Přidána kapitola 3.11 (rollout přes `clown update` a
+  `clown rollout`), kritérium úspěchu a řádek v kapitole 8. Zadavatel
+  rollout potvrdil (rozhodnuto).
+- **Rozhodnutí z kapitoly 8** potvrzená zadavatelem přepnuta na
+  „rozhodnuto“ (Docker z checkoutu, rozsah platformy, admin JS v addonu,
+  varianta A, odložený privátní zdroj).
+- **Docker (3.8)** popisuje skutečnou podobu `clown-dev`: Traefik, nginx a
+  php-fpm v jednom kontejneru, node jen na build, `init` zapisuje
+  `config/local.neon`.
+- **Path repozitáře** nemá natvrdo jen `clown-affiliate-shorturl`, ale 16
+  addonů (kapitola 1, 3.9).
+- **Pořadí:** zamčení adminu z fáze 3 se smí dostat do `main` až po verzích
+  ve webech (kapitola 7, krok 3).
+- Stav rozpracované práce po úkolech je v `PLATFORM_PLAN.md`.
