@@ -22,7 +22,7 @@ aktualizovaná po dokončení téhož dne.
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
-| 3 Core | zamčení adminu, presentery addonů, dashboard, Log a Balíčky v core: commitnuté, lokálně zelené (phpunit 174, phpstan, phpcs), oba weby s ním projdou smoke testem; čeká na push, PR a vydání `0.2.0`; autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks`; weby větev `feature/core-0.2` |
+| 3 Core | vydáno `clown/core 0.2.0` (zamčení adminu, presentery addonů, dashboard, Log a Balíčky v core), oba weby na `^0.2`; autorizace nezačatá, vyjde jako `0.3.0` | `clown-core` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -157,8 +157,8 @@ fázi 2 viz poznámka tam.
   přebíjely `Admin/@layout.latte` (`clown-core`)
 - [x] Weby: odstranit `override/Admin/`, `App\Module\Admin\*` a jejich služby
   (`clown-web`, `url-shortener`); ověřeno smoke testem s core z větve
-- [ ] Rebase na nový `main`, PR, zelené CI, merge, vydat `clown/core 0.2.0`
-- [ ] Weby na `clown/core: ^0.2`, smoke test, PR, merge
+- [x] Rebase na nový `main`, PR, zelené CI, merge, vydat `clown/core 0.2.0`
+- [x] Weby na `clown/core: ^0.2`, smoke test, PR, merge
 - [ ] Addony: při přechodu na `^0.2` přihlásit admin presentery tagem
   `clown.presenterFallback`. Forwarding stuby webu v `App\Module\Admin`
   core 0.2 nepoužije. Dnes žádný web addon nemá, proto to nespěchá; nejpozději
