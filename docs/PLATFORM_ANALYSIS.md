@@ -7,10 +7,9 @@
 > [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md), který popisuje stav
 > dnes.
 >
-> Revize: dokument byl čtyřikrát zkontrolován proti kódu a opraven (viz
+> Revize: dokument byl pětkrát zkontrolován proti kódu a opraven (viz
 > kapitola 10, poslední revize 2026-12-14). Tvrzení o současném stavu jsou
-> ověřená proti
-> repozitářům `clown-web`, `url-shortener`, `clown-core`,
+> ověřená proti repozitářům `clown-web`, `url-shortener`, `clown-core`,
 > `clown-affiliate-shorturl`, `clown-api` a `clown-core-assets` a proti
 > nainstalovaným verzím Nette DI, Nette Bootstrap, nettrine/orm a
 > doctrine/migrations.
@@ -141,8 +140,9 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
   nasazení na tom nezávisí.
 - **Jeden požadavek na nasazení platí vždy:** po `composer install/update` se
   při deployi maže `temp/cache`. V produkčním režimu Nette neověřuje změny
-  souborů (`autoRebuild` kontejneru je jen v debug režimu) a část cache (Doctrine metadata,
-  proxy, Latte, cache storage) na změně balíčků nezávisí (viz 3.3).
+  souborů (`autoRebuild` kontejneru je jen v debug režimu) a část cache
+  (Doctrine metadata, proxy, Latte, cache storage) na změně balíčků
+  nezávisí (viz 3.3).
 
 ## 3. Cílový stav
 
@@ -245,12 +245,24 @@ zaregistrovat extension s názvem `platform`, a teprve potom extensions addonů.
 Totéž platí pro sekce addonů (např. `affiliateShortUrl:`), které discovery
 přidá do kontejneru.
 
+**Název extension je součástí `extra.clown`.** V Nette dostává extension název
+při registraci a podle něj se hledá její sekce v konfiguraci (dnes to web píše
+ručně: `extensions: affiliateShortUrl: Clown\…\ClownAffiliateShortUrlExtension`).
+Z třídy extension se název odvodit nedá, proto ho addon deklaruje výslovně
+klíčem `name`. Je to veřejný kontrakt addonu: web podle něj pojmenovává sekci
+v `site.neon` a stejný název používá klíč `platform.addons` pro zapnutí a
+vypnutí. Přejmenování je proto nekompatibilní změna. Název musí být unikátní
+napříč addony (Nette kontroluje i shodu bez ohledu na velikost písmen) a
+discovery při kolizi skončí chybou. Odvozování názvu z názvu balíčku podle
+pevné konvence je horší, protože by se kontrakt skrýval v konvenci.
+
 Addon deklaruje v `composer.json` jen to, co z kódu nejde odvodit:
 
 ```json
 {
   "extra": {
     "clown": {
+      "name": "affiliateShortUrl",
       "extension": "Clown\\AffiliateShortUrl\\DI\\ClownAffiliateShortUrlExtension",
       "migrations": {
         "namespace": "Clown\\AffiliateShortUrl\\Migrations",
@@ -627,8 +639,9 @@ nejlevnější krok, který okamžitě vyřeší kolizi portů a phpMyAdmin.
   `PresenterFactory` pro presentery addonů a že obrácené pořadí pro modul
   `Admin` (3.4) funguje i pro odkazy (`{link}`, `{plink}`).
 - **Discovery v `Bootstrap`:** že `Configurator::onCompile` stihne přidat
-  extensions včetně jejich konfiguračních sekcí v `site.neon`, a že extension
-  `platform` zaregistrovaná jako první zabrání chybě o neznámé sekci (3.3).
+  extensions pod názvem z `extra.clown.name` včetně jejich konfiguračních
+  sekcí v `site.neon`, a že extension `platform` zaregistrovaná jako první
+  zabrání chybě o neznámé sekci (3.3).
 - **Generovaný admin entry:** že příkaz `clown:assets:entry` vynechá vypnuté
   addony, že pořadí `composer install` → entry → `npm run build` funguje
   v Node kontejneru, že webpack umí importovat vstupy addonů přímo z
@@ -725,5 +738,13 @@ Třetí kontrola (další připomínky kolegy, ověřeno v kódu) opravila:
 - **Sekce `platform` v `site.neon`** potřebuje vlastní extension registrovanou
   jako první, jinak Nette spadne na neznámé sekci (3.3, kapitola 9).
 - **Redakce:** úvodní poznámka o počtu revizí, osobní vyjádření v 3.3 a
-  chybný název volby v kapitole 2 (kontejner má `autoRebuild`, `autoRefresh`
-  je volba RobotLoaderu).
+  chybný název volby v kapitole 2 (kontejner má `autoRebuild`; `autoRefresh`
+  patří jiným komponentám).
+
+Pátá kontrola (2026-12-14, další připomínka kolegy, ověřeno v kódu) opravila:
+
+- **Název extension** v `extra.clown`: discovery neznala název, pod kterým má
+  addon zaregistrovat, a tedy ani název jeho sekce v `site.neon`. Přidán klíč
+  `name` jako veřejný kontrakt addonu (3.3).
+- **Redakce:** zalomení řádků v úvodní poznámce a v kapitole 2 a obecnější
+  znění o volbě `autoRefresh` v této kapitole.
