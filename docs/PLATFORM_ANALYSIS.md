@@ -518,8 +518,9 @@ aktualizací `clown/platform`, ne úpravou kopie.
 **Proč samostatný balíček.** Jeden composer balíček nemůže být zároveň
 nainstalovaná knihovna (`type: library`) a šablona pro `create-project`
 (`type: project`). „Základní web“ proto nemůže být uvnitř `clown/platform`,
-ale je samostatný `clown/web-skeleton`. To je rozhodnutí odlišné od původní
-představy „základní web vznikne v `clown/platform`“ (viz kapitola 8).
+ale je samostatný `clown/web-skeleton`. Odchyluje se to od původní představy
+„základní web vznikne v `clown/platform`“; zadavatel s tím souhlasí (rozhodnuto,
+kapitola 8).
 
 **Skeleton je spustitelný web.** Provozuje se přes `clown-dev` (Docker) jako
 každý jiný web a slouží i jako **integrační prostředí**: CI ho staví proti
@@ -643,7 +644,7 @@ krokům 1–3 z kapitoly 7.
 | Otázka | Stav | Volba | Důvod |
 |---|---|---|---|
 | Rozsah autorizace | rozhodnuto | Dvě role (`admin`, `editor`), viz 3.5. | Do adminu budou chodit další lidé; jemnější model jde přidat později bez přepisu. |
-| Kde vznikne „základní web“ | doporučení | Samostatný `clown/web-skeleton` (3.10). | Jeden composer balíček nemůže být zároveň knihovna a šablona projektu. Původní představa byla „v `clown/platform`“, proto potřebuje potvrzení zadavatele. |
+| Kde vznikne „základní web“ | rozhodnuto | Samostatný `clown/web-skeleton` (3.10). | Jeden composer balíček nemůže být zároveň knihovna a šablona projektu. Zadavatel souhlasí; původní představa „v `clown/platform`“ se opouští. Platforma zůstává knihovnou se vším sdíleným kódem, skeleton je jen malá šablona nového webu. |
 | Doručení Dockeru webům | doporučení | Build z checkoutu `clown-dev` (git pull). | Nejjednodušší a pro lokální vývoj stačí. Publikovaný image potřebuje registry a CI, což dává smysl až při produkčním nasazení v Dockeru (mimo rozsah). Lze změnit později (3.8). |
 | Má mít `clown/platform` povinně všechny addony? | doporučení | Core plus infrastrukturní addony (cache, revisions, front-extras), content addony si web vybírá. | Web nemá tahat addony, které nepoužívá. |
 | Kde žije admin JS addonů | doporučení | V composer balíčku addonu, samostatné npm `clown-*-assets` pro admin se sloučí (3.6). | Odpadá druhý správce balíčků. Alternativa: ponechat npm balíčky a generovat seznam do `package.json`. |
@@ -779,3 +780,5 @@ Rozhodnutí zadavatele po páté kontrole:
 - **Autorizace:** do administrace budou chodit další lidé, proto je autorizace
   podmínkou před jejich zpřístupněním. Rozsah zatím dvě role (`admin`,
   `editor`), viz 3.5.
+- **Základní web:** samostatný `clown/web-skeleton`, ne součást
+  `clown/platform` (3.10, kapitola 8).
