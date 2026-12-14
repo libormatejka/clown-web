@@ -20,8 +20,8 @@ Obsah webu:
 - hlavní menu s odkazy na obě stránky,
 - administrace (`/admin/`): Dashboard, Stránky, Menu, Uživatelé, Profil — vše z core, bez
   jediného addonu,
-- `Admin:Packages` (`/admin/packages/`) — read-only přehled nainstalovaných `clown/*`
-  balíčků z `composer.lock` (teď bude jen `clown/core`).
+- `Admin:Packages` (`/admin/packages/`, z core) — read-only přehled nainstalovaných `clown/*`
+  balíčků z `composer.lock`: na jaké verzi web běží.
 
 ## Spuštění
 
@@ -60,17 +60,18 @@ Nette při chybě v šabloně často vrací HTTP 200 s Tracy obrazovkou.
 
 ## Co patří do webu a co do jádra
 
-Presentery (admin Login/Logout/Page/Menu/MenuItem/User/Dashboard/Profil, front Page/Náhled/Chyby),
+Presentery (admin Login/Logout/Page/Menu/MenuItem/User/Dashboard/Profil/Log/Balíčky, front Page/Náhled/Chyby),
 jejich šablony, layouty, autentikátor a menu dodává `clown/core`. Web obsahuje jen:
 
 - konfiguraci (`config/`), včetně `clownCore.passwordAuthenticator: true`,
 - router (`app/Router/RouterFactory.php`) — `CoreRoutes::admin()`/`front()`, žádné addon routy,
 - `AssetManifestResolver` (čte manifest webpacku),
-- `PackageCatalogService`/`PackagesAdminMenuProvider` — diagnostická stránka v adminu,
 - seed příkaz a webpack/Tailwind sestavení assetů.
 
-Vzhled lze přepsat šablonami v `app/templates/override/` (např. `Admin/@layout.latte`, `Front/@layout.latte`,
-`Admin/Page/update.latte`) nebo vlastním presenterem se stejným názvem (např. `App\Module\Front\Homepage\HomepagePresenter`).
+Front lze přepsat šablonami v `app/templates/override/Front/` (např. `Front/@layout.latte`) nebo vlastním
+presenterem se stejným názvem (např. `App\Module\Front\Homepage\HomepagePresenter`). Admin je od `clown/core`
+0.2 zamčený: šablony pod `override/Admin/` core v debug režimu odmítne výjimkou a admin presentery webu se
+nepoužijí. Vlastní admin sekce se dělá jako addon.
 
 ## Jak přidat addon zpátky
 

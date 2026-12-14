@@ -55,13 +55,6 @@ services:
 	- App\Router\RouterFactory::createRouter
 	- App\Model\Service\AssetManifestResolver
 	- App\Model\Command\SeedCommand
-	- App\Model\Service\PackageCatalogService(composerLockPath: %rootDir%/composer.lock)
-	-
-		factory: App\Model\Service\PackagesAdminMenuProvider
-		tags: [clown.adminMenuItem]
-	-
-		factory: App\Model\Service\LogAdminMenuProvider
-		tags: [clown.adminMenuItem]
 
 includes:
 	- doctrine.neon

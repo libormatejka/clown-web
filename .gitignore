@@ -13,3 +13,5 @@
 /.docker/data/
 /auth.json
 .phpunit.result.cache
+/composer.dev.json
+/composer.dev.lock

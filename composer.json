@@ -5,7 +5,7 @@
 	"license": "proprietary",
 	"require": {
 		"php": ">=8.2",
-		"clown/core": "^0.1",
+		"clown/core": "^0.2",
 		"contributte/console": "^0.10",
 		"doctrine/dbal": "^4.0",
 		"doctrine/migrations": "^3.8",
