@@ -1,76 +1,82 @@
-DC = docker-compose --project-name clownweb -f .docker/docker-compose.yml
+# Docker je v clown-dev (wrapper `clown`, viz jeho README). Tady jsou jen zkratky pro tento web.
+# Wrapper musí být v PATH, nebo: make up CLOWN=~/projects/clown-dev/bin/clown
+CLOWN ?= clown
+PHP = $(CLOWN) exec php
+CONSOLE = $(PHP) php bin/console
+
+# Adresa webu pro smoke test; při jiném portu proxy než 80: make smoke URL=http://clown-web.localhost:8088
+URL ?= http://clown-web.localhost
 
 .PHONY: up down install migrate seed build smoke fix-perms exec\:php exec\:node init db-drob db-create db-load db clean-all clean-temp clean-log clean-tempMedia
 
 up:
-	$(DC) up -d
+	$(CLOWN) up
 
 down:
-	$(DC) down
+	$(CLOWN) down
 
-# Privátní balíčky potřebují GitHub token: COMPOSER_AUTH='{"github-oauth":{"github.com":"..."}}' make install
+# Privátní balíčky potřebují GitHub token: auth.json v kořeni webu, nebo
+# COMPOSER_AUTH='{"github-oauth":{"github.com":"..."}}' make install (wrapper ho předá do kontejneru)
 install:
-	$(DC) run --rm -T -e COMPOSER_AUTH php composer install --no-interaction
+	$(PHP) composer install --no-interaction
 
 migrate:
-	$(DC) exec -T -u www-data php php bin/console migrations:migrate --no-interaction
+	$(CONSOLE) migrations:migrate --no-interaction
 
 seed:
-	$(DC) exec -T -u www-data php php bin/console app:seed
+	$(CONSOLE) app:seed
 
 build:
-	$(DC) exec -T node npm run build
+	$(CLOWN) build
 
 smoke:
-	python3 tools/smoke-test.py $(EMAIL) $(PASSWORD)
+	python3 tools/smoke-test.py $(EMAIL) $(PASSWORD) $(URL)
 
-# Kontejner spouští konzoli jako root; PHP-FPM běží jako www-data
+# Kontejner běží pod uid vývojáře, takže oprava práv je potřeba jen pro soubory ze starého
+# Dockeru webu (vlastník root nebo uid 82).
 fix-perms:
-	$(DC) exec -T php sh -c 'chmod -R a+rwX temp log'
+	$(CLOWN) exec --root php chown -R www-data:www-data vendor node_modules temp log www/media
 
 # Vstup do PHP kontejneru
 exec\:php:
-	$(DC) exec php sh
+	$(PHP) sh
 
 # Vstup do Node kontejneru
 exec\:node:
-	$(DC) exec node sh
+	$(CLOWN) exec node sh
 
-# Spustí celý projekt znovu od nuly
+# Spustí celý projekt znovu od nuly: databáze z clown init, závislosti, assety, schéma a seed
 init:
-	$(DC) up -d --build
-	$(DC) run --rm -T -e COMPOSER_AUTH php composer install --no-interaction
-	$(DC) exec -T node npm install
-	make fix-perms
-	make db
+	$(CLOWN) init
+	$(CLOWN) up
+	$(CLOWN) build
+	$(MAKE) db
 
 #DB
 db-drob:
-	$(DC) exec -T -u www-data php php bin/console orm:schema-tool:drop --force --full-database
+	$(CONSOLE) orm:schema-tool:drop --force --full-database
 
 db-create:
-	$(DC) exec -T -u www-data php php bin/console orm:schema-tool:create
+	$(CONSOLE) orm:schema-tool:create
 
 db-load:
-	$(DC) exec -T -u www-data php php bin/console app:seed
+	$(CONSOLE) app:seed
 
 db:
-	make db-drob
-	make db-create
-	make db-load
+	$(MAKE) db-drob
+	$(MAKE) db-create
+	$(MAKE) db-load
 
-.PHONY: clean-all clean-temp clean-log clean-tempMedia
 clean-all:
-	make clean-temp
-	make clean-log
-	make clean-tempMedia
+	$(MAKE) clean-temp
+	$(MAKE) clean-log
+	$(MAKE) clean-tempMedia
 
-# Soubory v temp/log vytváří kontejner (uid www-data), proto se mažou uvnitř kontejneru jako root
 clean-temp:
-	$(DC) exec -T php sh -c 'rm -rf temp && mkdir temp && chmod 777 temp'
+	$(PHP) sh -c 'rm -rf temp && mkdir temp'
 
 clean-log:
-	$(DC) exec -T php sh -c 'rm -rf log && mkdir log && chmod 777 log'
+	$(PHP) sh -c 'rm -rf log && mkdir log'
 
 clean-tempMedia:
-	$(DC) exec -T php sh -c 'rm -rf www/media/temp && mkdir www/media/temp && chmod 777 www/media/temp'
+	$(PHP) sh -c 'rm -rf www/media/temp && mkdir www/media/temp'

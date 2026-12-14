@@ -25,25 +25,34 @@ Obsah webu:
 
 ## Spuštění
 
-Potřebujete Docker a GitHub token s přístupem k privátnímu repozitáři `libormatejka/clown-core`.
+Docker webu je ve sdíleném prostředí [`clown-dev`](https://github.com/libormatejka/clown-dev)
+(wrapper `clown`, sdílená MariaDB, phpMyAdmin a proxy). Web sám žádný `docker-compose.yml` nemá.
+Potřebujete nainstalovaný `clown-dev` (viz jeho README) a GitHub token s přístupem k privátnímu
+repozitáři `libormatejka/clown-core` (`auth.json` v kořeni webu, nebo proměnná `COMPOSER_AUTH`).
 
 ```bash
-cp config/local.neon.dist config/local.neon
-make up
-COMPOSER_AUTH='{"github-oauth":{"github.com":"<token>"}}' make install
+clown init      # databáze clown_web a config/local.neon
+clown up
+make install
 make migrate
 make seed        # vypíše přihlašovací údaje admina
 make build
 ```
 
-Web běží na <http://localhost:8081>, administrace na <http://localhost:8081/admin/>.
+Web běží na <http://clown-web.localhost>, administrace na <http://clown-web.localhost/admin/>,
+phpMyAdmin na <http://phpmyadmin.localhost>. Při jiném portu proxy (`CLOWN_HTTP_PORT` v `clown-dev`)
+se k adrese přidává `:<port>`.
+
+Přechod ze starého Dockeru webu: soubory, které vytvořil, patří rootovi. Jednou spusťte
+`make fix-perms`. `config/local.neon`, který nevytvořil `clown init`, přepíše až `clown init --force`
+(původní uloží do `config/local.neon.bak`).
 
 `make seed` přijímá volby `--email` a `--password` (bez hesla se vygeneruje náhodné).
 
 ## Test
 
 ```bash
-make smoke EMAIL=admin@clown-web.local PASSWORD=<heslo>
+make smoke EMAIL=admin@clown-web.local PASSWORD=<heslo>   # při jiném portu i URL=http://clown-web.localhost:<port>
 ```
 
 Smoke test projde veřejné stránky, přihlásí se a načte admin stránky. Kontroluje i obsah odpovědi, protože
