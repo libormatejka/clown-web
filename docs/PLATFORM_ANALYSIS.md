@@ -2,15 +2,16 @@
 
 > **Stav: návrh (analýza), nic z popsaného cílového stavu zatím neexistuje.**
 > Dokument popisuje, jak sestavovat více webů (`clown-web`, `url-shortener`, …)
-> nad sdílenou vrstvou, aby se v každém webu řešil jen frontend a administrace,
-> Docker a build zůstaly na jednom místě. Navazuje na
+> nad sdílenou vrstvou, aby se v každém webu řešil **jen frontend** a
+> administrace, Docker a build zůstaly na jednom místě. Navazuje na
 > [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md), který popisuje stav
 > dnes.
 >
-> Revize 2026-11-26: první verze byla po kontrole proti kódu opravena
+> Revize 2026-11-26: dokument byl dvakrát zkontrolován proti kódu a opraven
 > (viz kapitola 10). Tvrzení o současném stavu jsou ověřená proti
 > repozitářům `clown-web`, `url-shortener`, `clown-core`,
-> `clown-affiliate-shorturl` a `clown-core-assets`.
+> `clown-affiliate-shorturl` a `clown-core-assets` a proti nainstalovaným
+> verzím Nette DI, Nette Bootstrap, nettrine/orm a doctrine/migrations.
 
 ## 0. Zadání (co chceme dosáhnout)
 
@@ -40,8 +41,10 @@ administrace a infrastruktury nerostla s počtem webů.
 
 **Kritéria úspěchu** (odvozená ze zadání)
 
-- Změna administrace nebo Dockeru se dělá na jednom místě a do webů se dostane
-  aktualizací balíčku, bez zásahu do kódu webu.
+- Změna administrace se dělá na jednom místě (core, platforma, assets) a do
+  webů se dostane aktualizací balíčku. Změna Dockeru se dělá na jednom místě
+  (`clown-dev`) a do webů se dostane aktualizací `clown-dev` (git pull nebo
+  nová verze image). V obou případech bez zásahu do kódu webu.
 - Nový web vznikne z tenkého základu (`composer.json`, konfigurace, front) a
   nemusí kopírovat administraci, Docker ani build.
 - Web nemůže administraci přebít ani změnit, jen ji nastavit (název, logo,
@@ -50,8 +53,10 @@ administrace a infrastruktury nerostla s počtem webů.
 
 **Přijatý kompromis**
 
-Změna na jednom místě se do webů nedostane okamžitě. Vydá se nová verze
-balíčku a ve webech se spustí `composer update`. Při vývoji to jde obejít
+Změna na jednom místě se do webů nedostane okamžitě. U administrace se vydá
+nová verze balíčku a ve webech se spustí `composer update` (a build assetů,
+viz 3.6). U Dockeru se aktualizuje `clown-dev` (git pull nebo nová verze
+image), `composer update` se ho netýká. Při vývoji to jde obejít
 lokálním `path` repozitářem se symlinkem. V produkci je to vědomé vydání, takže
 se administrace nerozbije všem webům najednou bez vědomí správce.
 
@@ -72,6 +77,11 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
 - **Admin je otevřený úpravám.** `Clown\Core\Template\OverridableTemplates`
   hledá šablonu nejdřív v `app/templates/override/` webu, a to i pro modul
   `Admin`. Web dnes přebíjí `Admin/@layout.latte` (fonty, výčet JS/CSS).
+  Neplatí to jen pro šablony: `PresenterFactory` se nejdřív ptá mapování webu
+  a teprve potom bere fallback z core (komentář v kódu to uvádí jako záměr),
+  takže web přebíjí i presentery. Dashboard dnes nahrazuje vlastní třídou
+  `App\Module\Admin\Homepage\HomepagePresenter`, totéž by šlo s jakoukoli
+  admin stránkou.
 - **Wiring adminu zůstává na webu.** Balíček „sám JS nikam nenapojuje“.
   Web proto drží `assets/admin.js` (import modulů z
   `@libormatejka/clown-core-assets` plus inicializace), TinyMCE pravidlo ve
@@ -83,13 +93,17 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
 - **Stránky Log a Packages jsou ve webu**, i když entity `Log`/`LogType` jsou v
   core. `PackageCatalogService` (čte `composer.lock`) a obě menu providery
   (`LogAdminMenuProvider`, `PackagesAdminMenuProvider`) jsou také ve webu.
-- **Forwarding stuby už nejsou potřeba.** `ClownCoreExtension::registerPresenterFallbacks()`
-  registruje `PresenterFactory` s fallbacky pro presentery z core a web
-  žádné stuby nemá. `CMS_CORE_ARCHITECTURE.md` o nich ještě píše, je zastaralý.
-- **Core ani addony nemají migrace.** Všechny tři migrace (`media_library`,
-  `menu`, `menu_item`, `page`, `user`, `login_attempt`, `log_type`, `log`) leží v
-  `migrations/` webu, i když jde o tabulky z core. Každý nový web by je
-  generoval znovu.
+- **Stuby jsou zbytečné jen pro presentery z core.**
+  `ClownCoreExtension::registerPresenterFallbacks()` registruje
+  `PresenterFactory` s **pevným seznamem** presenterů z core a web pro ně
+  stuby nemá. Mapování webu (`*: [App\Module, *, *\*Presenter]`) hledá jen v
+  namespace `App`, takže presenter addonu (např. `Admin:AffiliateUrl`) se
+  nenajde: žádný addon fallback nepřihlašuje. `CMS_CORE_ARCHITECTURE.md` o
+  stubech ještě píše, je zastaralý.
+- **Core ani addony nemají migrace.** Tři migrace ve webu vytvářejí
+  osm tabulek (`media_library`, `menu`, `menu_item`, `page`, `user`,
+  `login_attempt`, `log_type`, `log`). Všechny patří entitám z core, ale
+  leží v `migrations/` webu. Každý nový web by je generoval znovu.
 - **Neexistují role ani oprávnění.** Entita `User` nemá role a core nemá
   autorizátor (`IAuthorizator`, `isAllowed`). Každý přihlášený uživatel vidí
   všechny admin sekce.
@@ -99,12 +113,16 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
   navíc na `dev-main`, takže `composer update` zvedne všechno na aktuální `main`.
 - **Addon už nese vlastní admin.** Např. `clown-affiliate-shorturl` obsahuje
   presenter, formuláře, šablony, `AdminMenuProvider` (tag
-  `clown.adminMenuItem`) a CRUD služby. Menu se po registraci extension
-  propíše samo. Runtime hook (`AffiliateUrlStartup::register()`) má podle
-  komentáře v extension volat web v `www/index.php`; `url-shortener` ale addon
-  zatím nevyžaduje a `index.php` je shodný s `clown-web`, takže jde o plánovaný
-  stav. Pozor i na `repositories` s cestou `/clown-core` natvrdo v
-  `composer.json` addonu.
+  `clown.adminMenuItem`) a CRUD služby. Po registraci extension se propíše
+  **jen položka menu**; samotný presenter se nenajde (viz výše). Doctrine
+  mapping a runtime hook (`AffiliateUrlStartup::register()`) má podle komentářů
+  v extension dělat web (`doctrine.neon`, `www/index.php`); `url-shortener` ale
+  addon zatím nevyžaduje a `index.php` je shodný s `clown-web`, takže jde o
+  plánovaný stav. Komentáře v addonech (`clown-gallery`, `clown-affiliate-shorturl`),
+  že addon mapping zaregistrovat neumí, jsou zastaralé: nainstalovaný
+  `nettrine/orm` (v0.10.1) má `Nettrine\ORM\DI\Helpers\MappingHelper`, který to
+  umožňuje přímo z extension. Pozor i na `repositories` s cestou `/clown-core`
+  natvrdo v `composer.json` addonu.
 
 ## 2. Předpoklady
 
@@ -115,9 +133,14 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
   třeba vytáhnout, co je unikátní: front šablony a styly, branding z
   `common.neon`, dashboard z `HomepagePresenter` (pro core) a
   `PackageCatalogService` (pro platformu).
-- **Produkční nasazení je mimo rozsah.** Řeší se samostatně. Platforma musí jen
-  umět vydat hotový admin bundle a spustit `migrate`; způsob nasazení na ní
-  nezávisí.
+- **Produkční nasazení je mimo rozsah.** Řeší se samostatně. Platforma (nebo
+  build admin bundlu ve variantách B/C, viz 3.6) musí umět dodat hotový admin
+  bundle a spustit `migrate`; ve variantě A bundle builduje web. Způsob
+  nasazení na tom nezávisí.
+- **Jeden požadavek na nasazení platí vždy:** po `composer install/update` se
+  při deployi maže `temp/cache`. V produkčním režimu Nette neověřuje změny
+  souborů (`autoRefresh` jen v debug režimu) a část cache (Doctrine metadata,
+  proxy, Latte, cache storage) na změně balíčků nezávisí (viz 3.3).
 
 ## 3. Cílový stav
 
@@ -125,71 +148,108 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
 
 ```
 clown/core + addony (articles, gallery, taxonomy, …)   doména
-  core: admin chrome, dashboard, Log stránka, migrace core, autorizace
-  addon: entita, admin entity, migrace, extra.clown
+  core: admin chrome, dashboard, Log stránka, migrace core, autorizace,
+        tag pro presentery addonů
+  addon: entita, admin entity, migrace, doctrine mapping a runtime hook
+         (registruje si je sám), extra.clown
         ▲
-clown/platform                                          NOVÉ: „distribuce“
-  ├─ discovery addonů (čte extra.clown z composeru)
+clown/platform                                          NOVÉ: knihovna / „distribuce“
+  ├─ discovery addonů (Bootstrap, čte extra.clown z composeru)
   ├─ PackageCatalogService + stránka Balíčky
-  ├─ RouterFactory, obecný SeedCommand, AssetManifestResolver
-  ├─ docker/ (php image, nginx šablona)
-  └─ bin/clown (init, migrate, seed, build)
+  └─ RouterFactory, obecný SeedCommand, AssetManifestResolver
         ▲
-web (clown-web, url-shortener, …)
+web (clown-web, url-shortener, …)                       vzniká ze skeletonu
   ├─ composer.json                výběr addonů + clown/platform
   ├─ config/site.neon             název, DB, branding, zapnuté addony
   ├─ assets/front                 front styly a skripty
   └─ app/templates/override/Front front šablony
+
+clown-dev (samostatný repozitář, mimo composer)         Docker
+  ├─ sdílený stack: proxy, MariaDB, phpMyAdmin
+  ├─ php image, nginx šablona, compose fragment pro web
+  └─ wrapper `clown` (init, up, build …)
 ```
 
-**Pravidlo:** co by bylo v dalším webu stejné, patří do platformy nebo core.
-Web smí obsahovat jen to, co se mezi weby liší. Admin konkrétní entity zůstává
-v balíčku té entity.
+**Pravidlo:** co by bylo v dalším webu stejné, patří do platformy, core nebo
+`clown-dev`. Web smí obsahovat jen to, co se mezi weby liší. Admin konkrétní
+entity zůstává v balíčku té entity.
 
 ### 3.2 Kde co žije
 
 | Věc | Kde | Poznámka |
 |---|---|---|
 | Entita, služby, migrace | balíček addonu | Addon nese i vlastní migrace. |
-| Admin presenter, formuláře, šablony entity | balíček addonu | Už dnes tak funguje. |
+| Doctrine mapping a runtime hook addonu | balíček addonu (jeho extension) | Registruje si je sám, viz 3.3. |
+| Admin presenter, formuláře, šablony entity | balíček addonu | Presenter se přihlásí tagem z core (viz 3.3). |
 | Admin chrome, sdílené komponenty (CRUD, DataGrid, form renderer) | `clown/core` | Jediná páka na jednotný vzhled adminu. |
+| Tag pro presentery addonů | `clown/core` | Rozšíření `PresenterFactory` fallbacků o presentery, které přihlásí addony. |
 | Dashboard | `clown/core` | Nahradí současný minimální dashboard verzí z webu. Karty přidávají addony přes nový tag (např. `clown.dashboardWidget`). |
 | Stránka Log aktivit | `clown/core` | Entity `Log`/`LogType` a subscriber už v core jsou. |
 | Migrace entit core | `clown/core` | Dnes leží ve webu. |
 | Autorizace (role, oprávnění per modul) | `clown/core` | Neexistuje, viz 3.5. |
-| Discovery a registrace addonů | `clown/platform` | Nově, viz 3.3. |
+| Discovery addonů (extensions, migrace, opt-out, pozice menu) | `clown/platform` | Nově, viz 3.3. |
 | `PackageCatalogService` a stránka Balíčky | `clown/platform` | Je to introspekce nainstalovaných balíčků, tedy téma discovery. |
 | `RouterFactory`, obecný `SeedCommand`, `AssetManifestResolver` | `clown/platform` | Dnes shodné v obou webech. |
-| Zdroje admin JS/CSS a webpack preset | `clown-core-assets` | Viz 3.6. |
-| Docker image, nginx šablona | `clown/platform` (`docker/`) | |
-| Sdílená dev infrastruktura (proxy, DB, phpMyAdmin) | samostatný `clown-dev` stack | Běží jednou pro všechny weby. |
+| Zdroje admin JS/CSS core a webpack preset | `clown-core-assets` | Viz 3.6. |
+| Admin JS addonu | balíček addonu (`assets/admin/`) | Deklaruje `extra.clown.adminEntry`, do bundlu se zapojí generovaným entry (3.6). |
+| Docker: php image, nginx šablona, compose fragment, wrapper `clown` | `clown-dev` | Aktualizuje se přes git nebo publikovaný image, ne přes composer (viz 3.8). |
+| Sdílená dev infrastruktura (proxy, DB, phpMyAdmin) | `clown-dev` | Běží jednou pro všechny weby. |
 | Front presentery, šablony a assety | web | Design je právě to, co se liší. |
 | Branding, název, DB, volba addonů | web (`config/site.neon`) | |
 
-### 3.3 Discovery addonů
+### 3.3 Co si addon registruje sám a co dělá discovery
 
-Addon deklaruje v `composer.json`:
+**Addon si registruje sám** (ve své `CompilerExtension`), takže to nemusí
+dělat web ani platforma:
+
+- **Doctrine mapping** přes `Nettrine\ORM\DI\Helpers\MappingHelper::of($this)->addAttribute(...)`.
+  Volat v `beforeCompile()`, protože helper potřebuje už vytvořený mapping
+  driver. Odpadá ruční `mapping:` v `doctrine.neon` i klíč `entities` v
+  `extra.clown`.
+- **Runtime hook** (např. `AffiliateUrlStartup::register()`) přes `addSetup` na
+  službě `application.application` v `beforeCompile()`. Odpadá úprava
+  `www/index.php`.
+- **Presenter** přihlášený tagem z core (např. `clown.presenterFallback`
+  s hodnotou `Admin:AffiliateUrl`), ze kterého `ClownCoreExtension` poskládá
+  fallbacky `PresenterFactory` spolu s pevným seznamem presenterů z core.
+
+Mapping a runtime hook je třeba před implementací ověřit prototypem
+(kapitola 9), v kódu jsem je nespouštěl.
+
+**Discovery v platformě** se tím zúží na to, co addon sám neudělá:
+
+1. přečte `vendor/composer/installed.json`,
+2. seřadí addony podle grafu závislostí (z jejich `require`),
+3. zaregistruje jejich DI extensions,
+4. přidá složky migrací a vlastní `Comparator` (3.7),
+5. vynechá addony vypnuté v konfiguraci webu a aplikuje přepis pozic menu.
+
+**Discovery nemůže být běžná DI extension.** Nette při kompilaci vyhodí
+`DeprecatedException`, když extension během kompilace přidá další extensions
+(ověřeno v `Nette\DI\Compiler`). Discovery proto běží v `Bootstrap`, přes
+`Configurator::onCompile` (volá se před kompilací) nebo jako vygenerovaný neon
+soubor.
+
+Addon deklaruje v `composer.json` jen to, co z kódu nejde odvodit:
 
 ```json
 {
   "extra": {
     "clown": {
       "extension": "Clown\\AffiliateShortUrl\\DI\\ClownAffiliateShortUrlExtension",
-      "entities": "src/Entity",
-      "migrations": "migrations",
-      "requires": ["clown/core"]
+      "migrations": {
+        "namespace": "Clown\\AffiliateShortUrl\\Migrations",
+        "path": "migrations"
+      },
+      "adminEntry": "assets/admin/index.js"
     }
   }
 }
 ```
 
-Platforma při kompilaci kontejneru přečte `vendor/composer/installed.json` a:
-
-1. seřadí addony podle grafu závislostí z composeru,
-2. zaregistruje DI extension,
-3. přidá doctrine mapping a složku migrací,
-4. zaregistruje runtime hooky (místo ruční úpravy `www/index.php`),
-5. vynechá addony vypnuté v konfiguraci webu.
+Závislosti mezi addony se neduplikují v `extra.clown`, graf se bere z
+`require` v `installed.json`. Klíč `adminEntry` je volitelný a týká se jen
+addonů s vlastním admin JS (viz 3.6).
 
 Instalace není totéž co zapnutí: addon se po `composer require` zapne
 automaticky, ale web ho může vypnout. Citlivé addony (`api`, `webmcp`, `ai`)
@@ -214,8 +274,14 @@ zneplatnit zkompilovaný kontejner (`temp/cache`). Composer skripty z
 nainstalované závislosti se u root projektu nespouštějí (běží jen skripty
 root `composer.json` a pluginů), takže `post-autoload-dump` v platformě
 nestačí. Spolehlivější je předat hash `installed.json` do `Configurator` jako
-statický parametr, který je součástí cache klíče kontejneru. Při implementaci
-ověřit.
+statický parametr (počítat při každém požadavku, stačí `filemtime`). Statické
+parametry jsou součástí cache klíče kontejneru, takže změna balíčků vyrobí
+nový kontejner i v produkčním režimu, kde Nette soubory jinak nekontroluje.
+(Klíč obsahuje i vlastní kontrolu změny po `composer update`, která sleduje
+čas změny jednoho souboru composeru. Na tu se nespoléhá.)
+Na tomto klíči ale nezávisí další cache (Doctrine metadata, proxy, Latte,
+cache storage), proto platí požadavek z kapitoly 2: při deployi smazat
+`temp/cache`.
 
 ### 3.4 Zamčení adminu
 
@@ -226,6 +292,14 @@ allowlist platit od první verze platformy. Jediný kontrolovaný únik je brand
 přes konfiguraci (logo, akcentní barva přes CSS proměnné, název).
 
 Potřebuje-li web vlastní admin sekci, vyrobí se z ní addon, ne kód ve webu.
+
+**Zamčení presenterů.** Allowlist šablon nestačí. `PresenterFactory` dnes
+nejdřív zkouší mapování webu a fallback z core bere až po něm, takže web může
+admin presenter nahradit vlastní třídou (dnes to dělá u `Admin:Homepage`).
+Aby web admin nepřebil, musí se pořadí pro modul `Admin` obrátit: nejdřív
+fallbacky z core a addonů, mapování webu se pro `Admin` nepoužije vůbec.
+Mapování webu zůstane pro `Front` a případné další moduly webu (např. `Api`).
+Tím se zároveň vynutí pravidlo „vlastní admin sekce = addon“.
 
 ### 3.5 Autorizace (nová práce v core)
 
@@ -243,14 +317,49 @@ Do jejího vzniku platí výchozí „vypnuto“ pro citlivé addony (3.3).
 ### 3.6 Admin frontend: kde se sestavuje
 
 Tailwind musí při buildu skenovat šablony **všech nainstalovaných addonů**.
-`clown-core-assets` je záměrně „bez site-specific `@source` cest“ a nezná sadu
-addonů, takže hotový admin bundle sestavit samo nemůže. Varianty:
+Web to dnes řeší explicitním `@source` na `vendor/clown/core/src/**`
+(`assets/admin/css/tailwind.css`). Stačí ho zobecnit na `vendor/clown/**`
+a Tailwind skenuje právě to, co je nainstalováno (explicitní `@source`
+funguje i pro cesty ve `vendor`). `clown-core-assets` je záměrně „bez
+site-specific `@source` cest“, protože cesta je relativní k umístění CSS
+souboru. Zůstane proto v jednořádkovém shimu webu, nebo ji preset v
+`node_modules` může nést, pokud se při implementaci ověří, že relativní cesta
+funguje i při symlinkované (`path`) instalaci. Sada addonů tak
+už není pro build překážka. Varianty:
 
 | Varianta | Jak | Plus | Minus |
 |---|---|---|---|
-| **A. Preset v `clown-core-assets`, build ve webu** | Admin entry (`admin.js`) a webpack konfigurace se přesunou do `clown-core-assets` jako hotový preset. Web dělá `npm run build` s presetem a svojí sadou addonů. | Nejlevnější. Web přestane psát wiring, Tailwind skenuje jen jeho addony. Žádný nový build systém. | Web dál potřebuje Node a build admina. Admin CSS se může mezi weby lišit podle sady addonů. |
+| **A. Preset v `clown-core-assets`, build ve webu** | Admin entry (`admin.js`) a webpack konfigurace se přesunou do `clown-core-assets` jako hotový preset. Web dělá `npm run build` s presetem a jednou obecnou `@source` cestou. | Nejlevnější. Web přestane psát wiring, Tailwind skenuje jen jeho addony. Žádný nový build systém. | Web dál potřebuje Node a build admina. Admin CSS se mezi weby liší sadou tříd (podle addonů), vizuálně je admin stejný. |
 | **B. Jeden hotový bundle z CI** | Samostatný build (CI platformy nebo build repozitář) sestaví admin proti všem addonům a vydá výstup jako `dist/` v composer balíčku nebo release artefakt. | Web admin vůbec nebuilduje a nepotřebuje Node pro admin. Admin je v každém webu stejný. | Větší CSS (třídy addonů, které web nepoužívá). Potřeba cesta, jak se bundle dostane do `www/`. Další artefakt k verzování. |
 | **C. Hybrid** | Preset z A, ale build centrálně jako v B. | Zdroje zůstávají v `clown-core-assets`, výstup je jednotný. | Součet složitosti obou. |
+
+**Varianta A je kompromis vůči zadání.** Zadání chce, aby web nemusel nic
+kopírovat ani dělat kolem administrace. Varianta A odstraní kopírovaný
+wiring, ale build admina se dál spouští v každém webu. Plně splní zadání až B
+nebo C.
+
+**JS addonů.** Tailwind není jediný problém: addony mají vlastní admin JS
+(např. `GalleryManager.js` v samostatném npm balíčku
+`@libormatejka/clown-gallery-assets`) a nic je s composer balíčkem
+nespojuje. `clown/gallery` na svůj npm balíček neodkazuje a `clown-web` ho
+nemá v `package.json`. Web by musel synchronizovat dva správce balíčků a
+zapojovat JS ručně, tedy wiring ve webu, který se má odstranit. Návrh:
+
+- admin JS addonu žije **v jeho composer balíčku** (`assets/admin/`),
+  samostatné npm balíčky `clown-*-assets` pro admin se do addonů sloučí,
+- addon deklaruje vstup v `extra.clown.adminEntry`,
+- discovery z `installed.json` vygeneruje entry (např. `admin-addons.js`),
+  který importuje vstupy nainstalovaných addonů přímo z `vendor/clown/*`,
+- sdílené závislosti (jQuery, TinyMCE, Nette forms) dodává preset, addon je
+  jen očekává,
+- inicializace je podmíněná přítomností prvku v DOM, stejně jako dnes u
+  `MediaModal`.
+
+Vyžaduje to jen webpack, který umí importovat z `vendor`; žádný druhý správce
+balíčků. Alternativa: ponechat npm balíčky a generovat navíc seznam do
+`package.json`, což drží dva správce. Dynamický import podle `data-` atributů
+v šablonách je volitelné rozšíření pro menší bundle. `reviews-assets` je front
+JS, který si zapojuje web podle potřeby, protože front je jeho doména.
 
 **Doporučení:** začít variantou A, která okamžitě odstraní duplicitní wiring.
 O přechodu na B/C rozhodnout po krátkém spiku (velikost CSS, způsob doručení
@@ -260,10 +369,18 @@ do `www/`). `clown/platform` je PHP balíček a nemá obsahovat Node toolchain.
 
 - Core i každý addon dostane vlastní `migrations/` s jednou počáteční
   migrací vygenerovanou ze svých entit (bez historie ze stávajících webů).
-- Platforma registruje složky migrací všech zapnutých balíčků v pořadí podle
-  závislostí. Doctrine řadí migrace podle názvu verze napříč složkami, takže
-  časové značky počátečních migrací musí odpovídat grafu závislostí (core před
-  taxonomy před gallery apod.).
+- **Řazení.** Výchozí `AlphabeticalComparator` v `doctrine/migrations` dělá
+  `strcmp` nad celým názvem třídy **včetně namespace**, ne podle časové značky.
+  Bez zásahu by migrace `Clown\Gallery\…` běžely před `Clown\Taxonomy\…` a cizí
+  klíče by selhaly. Platforma proto nastaví vlastní `Comparator`
+  (nettrine/migrations má volbu `comparator`), který řadí podle časové značky v
+  názvu třídy bez namespace a při shodě podle celého názvu. Časové značky
+  počátečních migrací musí odpovídat grafu závislostí (core před taxonomy
+  před gallery apod.). Týká se to jen počátečních migrací, které vzniknou
+  najednou v kroku 2 a stačí je vygenerovat v pořadí grafu. Pozdější
+  migrace dostávají časovou značku v pořadí, v jakém se píšou, a to
+  odpovídá skutečné závislosti. Řazení podle balíčku by pozdější změny
+  naopak rozbilo.
 - Web při deployi spouští `migrate`. `schema-tool:create` a `schema-tool:update`
   v Makefile odpadají.
 - Počáteční migrace jsou po vzniku prvního produkčního webu **zmrazené**. Dál
@@ -271,32 +388,71 @@ do `www/`). `clown/platform` je PHP balíček a nemá obsahovat Node toolchain.
 
 ### 3.8 Docker
 
-Sdílený dev stack `clown-dev` (reverzní proxy Traefik/Caddy, MariaDB,
-phpMyAdmin) běží jednou. Každý web má jen vlastní `php` kontejner v sdílené
-síti a je dostupný jako `clown-web.localhost`, `url-shortener.localhost`. Nový
-nástroj (Mailpit, Redis…) se přidá do stacku jednou. Image a nginx šablona se
-berou z `clown/platform`.
+Docker žije celý v samostatném repozitáři `clown-dev` a **neaktualizuje se přes
+composer**. Důvod: `composer install` už musí běžet v kontejneru, takže image
+a compose z `vendor` nemohou existovat dřív, než je potřeba (slepice a vejce).
 
-Docker kolem webu nelze dát jen do composer balíčku: `composer install` už musí
-běžet v kontejneru. Proto sdílený stack mimo weby a `bin/clown` jako tenký
-bootstrap.
+`clown-dev` obsahuje:
+
+- sdílený stack: reverzní proxy (Traefik/Caddy), MariaDB, phpMyAdmin. Běží
+  jednou pro všechny weby,
+- php image a nginx šablonu,
+- compose fragment pro web a wrapper `clown` (init, up, build …).
+
+Každý web má jen vlastní `php` kontejner v sdílené síti a je dostupný jako
+`clown-web.localhost`, `url-shortener.localhost`. Nový nástroj (Mailpit,
+Redis…) se přidá do stacku jednou. Změna se do webů dostane aktualizací
+`clown-dev` (git pull) nebo novou verzí publikovaného image. Který ze dvou
+způsobů (image v registry, nebo build z checkoutu `clown-dev`) se použije, se
+rozhodne při implementaci. Oba nepotřebují composer.
+
+Úkoly uvnitř kontejneru (`migrate`, `seed`, `addons:list`) jsou konzolové
+příkazy v platformě (`bin/console`). Wrapper `clown` v `clown-dev` je jen
+zavolá.
+
+**Databáze ve sdíleném stacku.** Každý web potřebuje vlastní databázi a
+uživatele. Dnes je název databáze pevný (`clownweb_coreonly`). Úkol `init`
+wrapperu `clown` proto databázi a uživatele pro web vytvoří (název z
+konfigurace webu) a údaje zapíše do jeho lokální konfigurace.
 
 ### 3.9 Distribuce a verzování
 
 - **Semver tagy (`^1.0`) jsou podmínka**, ne závěrečný krok. Bez nich je
   „release platformy = `composer update clown/platform`“ nepředvídatelný,
   protože se zvedne vše na aktuální `main`. Musí být hotové před discovery.
+  Týká se to i npm balíčků: `clown-core-assets` a další `clown-*-assets` jsou
+  dnes závislosti `github:…#master`, takže se musí taky označit tagem (nebo
+  admin JS addonů sloučit do jejich composer balíčků, viz 3.6).
 - Jeden privátní composer zdroj (Private Packagist, Satis nebo GitHub Packages)
   místo opakovaných VCS bloků a tokenů ve webech.
 - Lokální vývoj přes `path` repozitáře patří do konfigurace vývojáře, ne do
   `composer.json` balíčků (`clown-affiliate-shorturl` má dnes natvrdo
   `/clown-core`).
 
-### 3.10 Nový web a skeleton
+### 3.10 Nový web a skeleton („základní web“)
 
 `composer create-project clown/web-skeleton`: `composer.json`,
 `config/site.neon`, `app/Bootstrap.php`, front šablony, front assety. Skeleton
 musí zůstat tenký, protože se po vytvoření s platformou nesynchronizuje.
+
+**Skeleton je „základní web“, ze kterého se dělají kopie. Platforma je
+knihovna, která se nekopíruje, ale instaluje.** Kopie webu tedy nesmí nést
+sdílený kód: obsahuje jen to, co se mezi weby liší (výběr addonů, konfigurace,
+front). Opravy administrace, routeru, seedu i discovery se do webu dostanou
+aktualizací `clown/platform`, ne úpravou kopie.
+
+**Proč samostatný balíček.** Jeden composer balíček nemůže být zároveň
+nainstalovaná knihovna (`type: library`) a šablona pro `create-project`
+(`type: project`). „Základní web“ proto nemůže být uvnitř `clown/platform`,
+ale je samostatný `clown/web-skeleton`. To je rozhodnutí odlišné od původní
+představy „základní web vznikne v `clown/platform`“ (viz kapitola 8).
+
+**Skeleton je spustitelný web.** Provozuje se přes `clown-dev` (Docker) jako
+každý jiný web a slouží i jako **integrační prostředí**: CI ho staví proti
+aktuálním verzím všech balíčků a ověřuje, že vše spolu funguje. Při vývoji
+si skeleton natahuje lokální clown projekty přes `path` repozitáře
+v necommitnuté vývojářské konfiguraci (viz 3.9), takže změnu v balíčku vidíte
+okamžitě.
 
 Protože weby vznikají znovu (kapitola 2), není skeleton poslední krok, ale
 **akceptační test platformy**: co v něm po sestavení zůstane navíc, patří do
@@ -305,8 +461,9 @@ staré repozitáře se smažou.
 
 ## 4. Plusy
 
-- Jedno místo pro admin, build a Docker: oprava se dělá jednou a dostane se do
-  všech webů přes `composer update`.
+- Jedno místo pro admin, build a Docker: oprava administrace se dělá jednou a
+  dostane se do všech webů přes `composer update`, oprava Dockeru jednou v
+  `clown-dev`.
 - Admin se nemůže rozejít: override je zamčený a wiring je sdílený.
 - Nový web je `composer create-project` plus front; nový addon je
   `composer require`.
@@ -314,7 +471,10 @@ staré repozitáře se smažou.
 - `clown/core` zůstává nezávislé jádro, které nezná Docker, build ani
   sestavení aplikace.
 - Navazuje na existující základ (registry a tagy v core, admin v addonech,
-  fallback `PresenterFactory`), nepřepisuje se od nuly.
+  fallback `PresenterFactory`, `MappingHelper` v nettrine), nepřepisuje se od
+  nuly.
+- Addon si doctrine mapping a runtime hook registruje sám, takže discovery
+  v platformě je malé a snadno se ladí.
 - Protože se weby staví znovu, odpadá kompatibilita a přechodné stavy.
 
 ## 5. Minusy a rizika
@@ -330,12 +490,13 @@ staré repozitáře se smažou.
 3. **Frontend assety jsou nejtěžší část.** PHP se registruje automaticky, ale
    admin šablony addonů používají Tailwind třídy a addony mají vlastní JS
    (`gallery-assets`, `ai-assets`). CSS a JS se musí přebuildit pro každou
-   sadu addonů. *Mitigace:* varianty v 3.6.
+   sadu addonů. *Mitigace:* varianty v 3.6, zobecněný `@source` na
+   `vendor/clown/**`.
 4. **Pořadí a závislosti extensions.** Registry se skládají v `beforeCompile()`
    a addony na sobě závisí. Discovery musí řadit podle grafu, jinak vznikají
    těžko diagnostikovatelné chyby. Neviditelná registrace se hůř ladí.
-   *Mitigace:* `bin/clown addons:list`, invalidace cache podle `installed.json`
-   (3.3).
+   *Mitigace:* konzolový příkaz `addons:list` v platformě, invalidace cache
+   podle `installed.json` a mazání `temp/cache` při deployi (3.3, kapitola 2).
 5. **Jednotný admin se nezajistí sám od sebe.** Každý addon má vlastní `.latte`.
    Bez sdílených komponent v core se admin rozejde uvnitř balíčků. *Mitigace:*
    generický CRUD, form renderer a DataGrid šablona v core jako povinná cesta.
@@ -348,8 +509,9 @@ staré repozitáře se smažou.
    *Mitigace:* držet ho tenký, logiku mít v platformě.
 9. **Údržba.** Vzniká nový balíček s vlastním CI, release procesem a
    dokumentací. Jedna chyba v platformě se projeví ve všech webech najednou.
-10. **Docker mimo web.** Sdílený dev stack je mimo repozitář webu, takže nový
-    vývojář musí nainstalovat navíc `clown-dev`.
+10. **Docker mimo web a mimo composer.** `clown-dev` je samostatný repozitář,
+    takže nový vývojář musí nainstalovat navíc `clown-dev` a jeho aktualizace
+    se dělá odděleně od `composer update`.
 11. **Zmrazené počáteční migrace.** Špatně navržená počáteční migrace se po
     prvním produkčním webu dá opravit jen další migrací. *Mitigace:* počáteční
     migrace pečlivě zrevidovat před prvním produkčním nasazením.
@@ -358,7 +520,7 @@ staré repozitáře se smažou.
 
 | Alternativa | Proč ne |
 |---|---|
-| Dál kopírovat web jako šablonu / fork | To je současný stav a důvod této analýzy: 46 z 51 souborů je kopie. |
+| Dál kopírovat web jako šablonu / fork **se sdíleným kódem** | To je současný stav a důvod této analýzy: 46 z 51 souborů je kopie. Kopie webu je v pořádku, pokud nenese sdílený kód (skeleton, viz 3.10). |
 | Všechno do `clown/core` | Porušilo by nezávislost core, které by začalo znát Docker a build. |
 | Monorepo se všemi weby | Balíčky už jsou samostatné repozitáře a weby se nasazují odděleně. Přepis by stál víc než přínos. |
 | Admin jen v platformě, ne v addonech | Addon s entitou by pak bez zásahu do platformy nešel použít. Admin entity patří k entitě. |
@@ -369,18 +531,24 @@ staré repozitáře se smažou.
 Weby se staví znovu (kapitola 2), takže není co migrovat. Kroky 1–3 jsou
 podmínkou discovery; krok 8 ověřuje celek.
 
-1. **Semver tagy** u všech balíčků a **privátní composer zdroj**.
+1. **Semver tagy** u všech balíčků včetně npm `clown-*-assets` a **privátní
+   composer zdroj**.
 2. **Migrace v core a addonech** (3.7), včetně počátečních migrací.
 3. **Core:** dashboard a stránka Log přesunuté z webu, tag pro dashboard widgety,
-   fundament autorizace (3.5).
-4. **`clown/platform`:** discovery přes `extra.clown`, opt-out a „výchozí
-   vypnuto“ pro citlivé addony, přepis pozic menu, invalidace cache, zamčený
-   `Admin/`, `PackageCatalogService` a stránka Balíčky, `RouterFactory`,
-   obecný `SeedCommand`, `AssetManifestResolver`. Nejdřív na
-   `clown-affiliate-shorturl`.
-5. **Admin frontend:** varianta A (preset v `clown-core-assets`, 3.6), potom
-   spike a rozhodnutí o B/C.
-6. **Sdílený dev stack `clown-dev`** a Docker z platformy.
+   tag pro presentery addonů a obrácené pořadí `PresenterFactory` pro modul
+   `Admin` (fallbacky před mapováním webu, 3.4), fundament autorizace (3.5).
+4. **`clown/platform`:** discovery v `Bootstrap` (extensions, složky migrací
+   a vlastní `Comparator`, opt-out a „výchozí vypnuto“ pro citlivé addony,
+   přepis pozic menu, generovaný admin entry z `extra.clown.adminEntry`),
+   invalidace cache, zamčený `Admin/` (šablony i presentery, 3.4),
+   `PackageCatalogService` a stránka Balíčky, `RouterFactory`, obecný
+   `SeedCommand`, `AssetManifestResolver`. Doctrine mapping a runtime hook si
+   řeší addon ve své extension. Nejdřív na `clown-affiliate-shorturl`.
+5. **Admin frontend:** varianta A (preset v `clown-core-assets`, 3.6) včetně
+   zapojení admin JS addonů z jejich composer balíčků, potom spike a
+   rozhodnutí o B/C.
+6. **`clown-dev`:** sdílený stack, Docker pro weby a `init` s vlastní databází
+   pro každý web (3.8).
 7. **Skeleton** `clown/web-skeleton`.
 8. **Znovu postavit `clown-web` a `url-shortener`** ze skeletonu a staré
    repozitáře smazat. Co v nich po sestavení zbude navíc, patří do platformy
@@ -399,23 +567,48 @@ nejlevnější krok, který okamžitě vyřeší kolizi portů a phpMyAdmin.
 - **Rozsah autorizace.** Stačí dvě role (admin, editor) a oprávnění per modul,
   nebo je potřeba jemnější model?
 - **Varianta admin bundlu (3.6).** Rozhodnout po spiku.
+- **Kde vznikne „základní web“.** Návrh: samostatný `clown/web-skeleton`
+  (jeden composer balíček nemůže být knihovna i šablona projektu). Původní
+  představa byla „v `clown/platform`“. Rozhodnutí je na zadavateli.
+- **Doručení Dockeru webům.** Publikovaný image v registry, nebo build
+  z checkoutu `clown-dev`? Oba nepotřebují composer (3.8).
+- **Kde žije admin JS addonů.** Návrh: v composer balíčku addonu, samostatné
+  npm `clown-*-assets` pro admin se sloučí (3.6). Alternativa: ponechat npm
+  balíčky a generovat seznam do `package.json`.
 
 ## 9. Co se musí ověřit při implementaci
 
-- Že hash `installed.json` předaný jako statický parametr `Configurator`
-  zneplatní cache kontejneru (3.3).
-- Řazení migrací napříč složkami balíčků podle verze (3.7).
-- Že fallback `PresenterFactory` pokryje presentery addonů stejně jako core,
-  nebo je potřeba další registrace fallbacků přes discovery.
+- **Doctrine mapping z extension:** že se mapping z `MappingHelper::addAttribute()`
+  volaného v `beforeCompile()` addonu skutečně uplatní (entita se načte,
+  proxy a metadata se vygenerují). Pořadí extensions riziko není: nettrine
+  vytváří mapping driver už ve fázi `loadConfiguration` a všechny
+  `beforeCompile` běží až po ní (ověřeno v `Pass/ManagerPass.php`).
+- **Runtime hook:** že `addSetup` na `application.application` v
+  `beforeCompile()` addonu zavolá `register(Application)` před zpracováním
+  požadavku.
+- **Presentery addonů a zamčení:** že tag z core (3.3) poskládá fallbacky
+  `PresenterFactory` pro presentery addonů a že obrácené pořadí pro modul
+  `Admin` (3.4) funguje i pro odkazy (`{link}`, `{plink}`).
+- **Discovery v `Bootstrap`:** že `Configurator::onCompile` stihne přidat
+  extensions včetně jejich konfiguračních sekcí v `site.neon`.
+- **Generovaný admin entry:** že webpack umí importovat vstupy addonů přímo
+  z `vendor/clown/*` a že sdílené závislosti (jQuery, TinyMCE) se nezdvojí (3.6).
+- **Řazení migrací:** že vlastní `Comparator` seřadí migrace napříč složkami
+  balíčků podle časové značky (3.7).
+- **`@source` v presetu:** že relativní cesta na `vendor/clown/**` funguje i
+  při symlinkované instalaci balíčku (3.6).
+
+Ověřeno a už nepatří mezi body k ověření: hash `installed.json` předaný jako
+statický parametr `Configurator` vyrábí nový kontejner i v produkčním režimu,
+protože statické parametry jsou součástí cache klíče (3.3).
 
 ## 10. Záznam revize
 
-První verze byla zkontrolována proti kódu a opravena takto:
+První kontrola proti kódu opravila:
 
 - Počet shodných souborů: 46 z 51, ne 45.
 - `AffiliateUrlStartup::register()` není dnes v `www/index.php`; jde o plánovaný
   stav (addon `url-shortener` zatím nevyžaduje).
-- Forwarding stuby už neexistují (fallbacky v `PresenterFactory`).
 - Dashboard nepatří do platformy, ale do core (core má vlastní, web ho
   přebíjí). Stránka Log patří do core, stránka Balíčky do platformy.
 - `PackageCatalogService` leží ve webu, ne v core.
@@ -431,3 +624,51 @@ První verze byla zkontrolována proti kódu a opravena takto:
 - Přidán předpoklad, že stávající weby lze smazat a postavit znovu, a
   z toho plynoucí změny postupu (skeleton jako akceptační test).
 - Produkční nasazení označeno jako mimo rozsah.
+
+Druhá kontrola (připomínky kolegy, ověřeno v kódu) opravila:
+
+- **Úvod** odporoval kapitole 0 (ve webu jen frontend).
+- **Docker:** kritérium úspěchu tvrdilo aktualizaci přes balíček, kapitola 3.8
+  přes `clown-dev`. Docker i wrapper `clown` jsou nově celé v `clown-dev`,
+  platforma žádný `docker/` ani `bin/clown` neobsahuje (slepice a vejce).
+- **Řazení migrací** bylo chybné: `AlphabeticalComparator` řadí podle celého
+  názvu třídy včetně namespace. Opraveno vlastním `Comparator` (3.7).
+- **Discovery nemůže být DI extension** (`DeprecatedException` při přidání
+  extension během kompilace); běží v `Bootstrap` (3.3).
+- **Presentery addonů** nikdo nenapojuje (fallbacky jen pro core, mapování jen
+  v `App`). Původně označeno jako „k ověření“, ve skutečnosti potvrzená mezera
+  řešená tagem v core.
+- **Zjednodušení discovery:** doctrine mapping (`MappingHelper`) a runtime hook
+  si registruje addon sám. Z `extra.clown` odpadly `entities` a `requires`.
+- **Tailwind** může skenovat `vendor/clown/**`; problém „assets nezná sadu
+  addonů“ tím z velké části mizí (3.6). Varianta A je přiznaná jako kompromis
+  vůči zadání.
+- **Skeleton** je výslovně „základní web“, platforma knihovna a kopie nesmí nést
+  sdílený kód (3.10).
+- **Cache v produkci:** doplněn požadavek mazat `temp/cache` při deployi
+  (kapitola 2).
+- Opravena formulace o migracích v kapitole 1 a upřesněno, že odpadnutí stubů
+  se týká jen presenterů z core.
+
+Třetí kontrola (další připomínky kolegy, ověřeno v kódu) opravila:
+
+- **Web mohl přebít admin presenter**, ne jen šablonu: `PresenterFactory` zkouší
+  nejdřív mapování webu (dnes to web dělá u `Admin:Homepage`). Doplněno
+  zamčení presenterů, pořadí pro modul `Admin` se obrací (3.4).
+- **JS addonů nikdo nenapojoval**: addony mají vlastní npm balíčky, na které
+  composer balíček neodkazuje. Navrženo držet admin JS v composer balíčku
+  addonu a zapojit ho generovaným entry z `installed.json` (3.6).
+- **Cache v produkci:** hash `installed.json` v klíči funguje, protože statické
+  parametry jsou součástí cache klíče. Bod z kapitoly 9 odškrtnut.
+- **Pořadí u `MappingHelper`:** obava zbytečná, nettrine vytváří mapping
+  driver ve fázi `loadConfiguration`. Bod v kapitole 9 zúžen.
+- **Konvence časových značek migrací:** týká se jen počátečních migrací;
+  upřesněno v 3.7.
+- **Skeleton:** jeden composer balíček nemůže být knihovna i šablona projektu,
+  proto samostatný `clown/web-skeleton`; je spustitelný a slouží jako
+  integrační prostředí (3.10). Rozhodnutí přesunuto do kapitoly 8.
+- **Doručení Dockeru** přesunuto mezi otevřené otázky (kapitola 8).
+- **Databáze ve sdíleném stacku:** každý web vlastní DB a uživatel, řeší `init`
+  (3.8).
+- **Semver i pro npm balíčky** (krok 1), upraveno znění kapitoly 2 o admin
+  bundlu a závěr „přijatého kompromisu“ v kapitole 0 pro Docker.
