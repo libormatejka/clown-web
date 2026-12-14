@@ -7,11 +7,13 @@
 > [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md), který popisuje stav
 > dnes.
 >
-> Revize 2026-11-26: dokument byl dvakrát zkontrolován proti kódu a opraven
-> (viz kapitola 10). Tvrzení o současném stavu jsou ověřená proti
+> Revize: dokument byl čtyřikrát zkontrolován proti kódu a opraven (viz
+> kapitola 10, poslední revize 2026-12-14). Tvrzení o současném stavu jsou
+> ověřená proti
 > repozitářům `clown-web`, `url-shortener`, `clown-core`,
-> `clown-affiliate-shorturl` a `clown-core-assets` a proti nainstalovaným
-> verzím Nette DI, Nette Bootstrap, nettrine/orm a doctrine/migrations.
+> `clown-affiliate-shorturl`, `clown-api` a `clown-core-assets` a proti
+> nainstalovaným verzím Nette DI, Nette Bootstrap, nettrine/orm a
+> doctrine/migrations.
 
 ## 0. Zadání (co chceme dosáhnout)
 
@@ -139,7 +141,7 @@ se administrace nerozbije všem webům najednou bez vědomí správce.
   nasazení na tom nezávisí.
 - **Jeden požadavek na nasazení platí vždy:** po `composer install/update` se
   při deployi maže `temp/cache`. V produkčním režimu Nette neověřuje změny
-  souborů (`autoRefresh` jen v debug režimu) a část cache (Doctrine metadata,
+  souborů (`autoRebuild` kontejneru je jen v debug režimu) a část cache (Doctrine metadata,
   proxy, Latte, cache storage) na změně balíčků nezávisí (viz 3.3).
 
 ## 3. Cílový stav
@@ -210,11 +212,16 @@ dělat web ani platforma:
   službě `application.application` v `beforeCompile()`. Odpadá úprava
   `www/index.php`.
 - **Presenter** přihlášený tagem z core (např. `clown.presenterFallback`
-  s hodnotou `Admin:AffiliateUrl`), ze kterého `ClownCoreExtension` poskládá
-  fallbacky `PresenterFactory` spolu s pevným seznamem presenterů z core.
+  s hodnotou plného názvu presenteru: `Admin:AffiliateUrl`,
+  `Api:MediaLibrary`), ze kterého `ClownCoreExtension` poskládá fallbacky
+  `PresenterFactory` spolu s pevným seznamem presenterů z core. Tag funguje
+  pro **libovolný modul**, ne jen pro `Admin`: presentery addonů existují i
+  mimo admin (např. `Clown\Api\MediaLibrary\MediaLibraryApiPresenter` v modulu
+  `Api`). Pro moduly mimo `Admin` může web presenter addonu přebít vlastní
+  třídou, ale nemusí. Pro `Admin` to nesmí (3.4).
 
 Mapping a runtime hook je třeba před implementací ověřit prototypem
-(kapitola 9), v kódu jsem je nespouštěl.
+(kapitola 9), zatím neověřeno spuštěním.
 
 **Discovery v platformě** se tím zúží na to, co addon sám neudělá:
 
@@ -229,6 +236,14 @@ Mapping a runtime hook je třeba před implementací ověřit prototypem
 (ověřeno v `Nette\DI\Compiler`). Discovery proto běží v `Bootstrap`, přes
 `Configurator::onCompile` (volá se před kompilací) nebo jako vygenerovaný neon
 soubor.
+
+**Sekce `platform` v `site.neon` potřebuje vlastní extension.** Nette při
+kompilaci vyhodí `InvalidConfigurationException` na každou sekci
+konfigurace, ke které neexistuje extension („Found section … but
+corresponding extension is missing“). Discovery proto musí jako první
+zaregistrovat extension s názvem `platform`, a teprve potom extensions addonů.
+Totéž platí pro sekce addonů (např. `affiliateShortUrl:`), které discovery
+přidá do kontejneru.
 
 Addon deklaruje v `composer.json` jen to, co z kódu nejde odvodit:
 
@@ -298,7 +313,9 @@ nejdřív zkouší mapování webu a fallback z core bere až po něm, takže we
 admin presenter nahradit vlastní třídou (dnes to dělá u `Admin:Homepage`).
 Aby web admin nepřebil, musí se pořadí pro modul `Admin` obrátit: nejdřív
 fallbacky z core a addonů, mapování webu se pro `Admin` nepoužije vůbec.
-Mapování webu zůstane pro `Front` a případné další moduly webu (např. `Api`).
+Mapování webu zůstane pro `Front` a další moduly webu i addonů (např. `Api`),
+kde má web přednost: smí presenter addonu přebít, ale nemusí. Pravidlo
+„addon před webem“ platí jen pro `Admin`.
 Tím se zároveň vynutí pravidlo „vlastní admin sekce = addon“.
 
 ### 3.5 Autorizace (nová práce v core)
@@ -355,6 +372,24 @@ zapojovat JS ručně, tedy wiring ve webu, který se má odstranit. Návrh:
 - inicializace je podmíněná přítomností prvku v DOM, stejně jako dnes u
   `MediaModal`.
 
+**Kdo a kdy entry vygeneruje.** Discovery běží v PHP při kompilaci kontejneru,
+kdežto webpack běží v Node kontejneru a entry musí existovat předem. Platforma
+proto dodá konzolový příkaz (např. `clown:assets:entry`), který entry
+vygeneruje do ignorovaného souboru (např. `assets/.generated/admin-addons.js`).
+Pořadí buildu je:
+
+1. `composer install` (vendor musí existovat),
+2. `clown:assets:entry`,
+3. `npm run build`.
+
+Příkaz používá stejnou třídu pro určení zapnutých addonů jako discovery v
+`Bootstrap` (instalované addony z `installed.json` bez těch, které `site.neon`
+vypíná), jinak by se do bundlu dostal JS vypnutého addonu. Nepotřebuje
+databázi. Wrapper `clown` v `clown-dev` ho volá v úkolu `build` před
+`npm run build`; stejné pořadí platí v CI. Node kontejner má namountovaný celý
+projekt včetně `vendor` (`./../:/srv` v compose) a žádný assets balíček
+nemá vlastní npm závislosti, takže import z `vendor/clown/*` projde.
+
 Vyžaduje to jen webpack, který umí importovat z `vendor`; žádný druhý správce
 balíčků. Alternativa: ponechat npm balíčky a generovat navíc seznam do
 `package.json`, což drží dva správce. Dynamický import podle `data-` atributů
@@ -406,9 +441,10 @@ Redis…) se přidá do stacku jednou. Změna se do webů dostane aktualizací
 způsobů (image v registry, nebo build z checkoutu `clown-dev`) se použije, se
 rozhodne při implementaci. Oba nepotřebují composer.
 
-Úkoly uvnitř kontejneru (`migrate`, `seed`, `addons:list`) jsou konzolové
-příkazy v platformě (`bin/console`). Wrapper `clown` v `clown-dev` je jen
-zavolá.
+Úkoly uvnitř kontejneru (`migrate`, `seed`, `addons:list`, `clown:assets:entry`)
+jsou konzolové příkazy v platformě (`bin/console`). Wrapper `clown` v
+`clown-dev` je jen zavolá. Úkol `build` spouští `clown:assets:entry` a
+potom `npm run build` (3.6).
 
 **Databáze ve sdíleném stacku.** Každý web potřebuje vlastní databázi a
 uživatele. Dnes je název databáze pevný (`clownweb_coreonly`). Úkol `init`
@@ -539,7 +575,8 @@ podmínkou discovery; krok 8 ověřuje celek.
    `Admin` (fallbacky před mapováním webu, 3.4), fundament autorizace (3.5).
 4. **`clown/platform`:** discovery v `Bootstrap` (extensions, složky migrací
    a vlastní `Comparator`, opt-out a „výchozí vypnuto“ pro citlivé addony,
-   přepis pozic menu, generovaný admin entry z `extra.clown.adminEntry`),
+   přepis pozic menu, příkaz `clown:assets:entry` pro admin entry z
+   `extra.clown.adminEntry` bez vypnutých addonů),
    invalidace cache, zamčený `Admin/` (šablony i presentery, 3.4),
    `PackageCatalogService` a stránka Balíčky, `RouterFactory`, obecný
    `SeedCommand`, `AssetManifestResolver`. Doctrine mapping a runtime hook si
@@ -590,9 +627,12 @@ nejlevnější krok, který okamžitě vyřeší kolizi portů a phpMyAdmin.
   `PresenterFactory` pro presentery addonů a že obrácené pořadí pro modul
   `Admin` (3.4) funguje i pro odkazy (`{link}`, `{plink}`).
 - **Discovery v `Bootstrap`:** že `Configurator::onCompile` stihne přidat
-  extensions včetně jejich konfiguračních sekcí v `site.neon`.
-- **Generovaný admin entry:** že webpack umí importovat vstupy addonů přímo
-  z `vendor/clown/*` a že sdílené závislosti (jQuery, TinyMCE) se nezdvojí (3.6).
+  extensions včetně jejich konfiguračních sekcí v `site.neon`, a že extension
+  `platform` zaregistrovaná jako první zabrání chybě o neznámé sekci (3.3).
+- **Generovaný admin entry:** že příkaz `clown:assets:entry` vynechá vypnuté
+  addony, že pořadí `composer install` → entry → `npm run build` funguje
+  v Node kontejneru, že webpack umí importovat vstupy addonů přímo z
+  `vendor/clown/*` a že sdílené závislosti (jQuery, TinyMCE) se nezdvojí (3.6).
 - **Řazení migrací:** že vlastní `Comparator` seřadí migrace napříč složkami
   balíčků podle časové značky (3.7).
 - **`@source` v presetu:** že relativní cesta na `vendor/clown/**` funguje i
@@ -672,3 +712,18 @@ Třetí kontrola (další připomínky kolegy, ověřeno v kódu) opravila:
   (3.8).
 - **Semver i pro npm balíčky** (krok 1), upraveno znění kapitoly 2 o admin
   bundlu a závěr „přijatého kompromisu“ v kapitole 0 pro Docker.
+
+Čtvrtá kontrola (2026-12-14, další připomínky kolegy, ověřeno v kódu) opravila:
+
+- **Generování admin entry** nemělo určeného vykonavatele: discovery běží v PHP
+  při kompilaci, webpack v Node a entry musí existovat předem. Přidán
+  konzolový příkaz `clown:assets:entry`, pořadí buildu a požadavek, že
+  respektuje vypnuté addony (3.6, 3.8).
+- **Tag pro presentery** platí pro libovolný modul, ne jen `Admin`
+  (`clown-api` má presenter v modulu `Api`). Pro moduly mimo `Admin` má web
+  přednost, pro `Admin` addon (3.3, 3.4).
+- **Sekce `platform` v `site.neon`** potřebuje vlastní extension registrovanou
+  jako první, jinak Nette spadne na neznámé sekci (3.3, kapitola 9).
+- **Redakce:** úvodní poznámka o počtu revizí, osobní vyjádření v 3.3 a
+  chybný název volby v kapitole 2 (kontejner má `autoRebuild`, `autoRefresh`
+  je volba RobotLoaderu).
