@@ -20,7 +20,7 @@ aktualizovaná po dokončení téhož dne.
 | Fáze | Stav | Kde |
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
-| 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně); chybí repozitář na GitHubu a ověření `*.localhost` v prohlížeči | `~/projects/clown-dev` (lokální commit) |
+| 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně); chybí jen ověření `*.localhost` v prohlížeči | `libormatejka/clown-dev` |
 | 2 Verze a CI | CI šablona v 17 PHP addonech (nesledovaná), chybí v `clown-core`, `clown-google-auth` a npm balíčcích; žádný tag | addony |
 | 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
@@ -59,8 +59,7 @@ nezaškrtnutý.
 
 Nezávislé na ostatních fázích, hned řeší kolizi portů a phpMyAdmin.
 
-- [ ] Vytvořit repozitář `clown-dev` (*rozpracováno:* lokální commit
-  `434b5ea`, chybí repozitář na GitHubu, vytvoří se **po potvrzení**)
+- [x] Vytvořit repozitář `clown-dev` (privátní, `libormatejka/clown-dev`)
 - [x] Sdílený stack: reverzní proxy (Traefik), MariaDB, phpMyAdmin
   (`compose/stack.yml`, port 3306 se nepublikuje)
 - [x] Php image a nginx šablona (převzít z `clown-web/.docker`): `docker/php`,
