@@ -332,16 +332,42 @@ Tím se zároveň vynutí pravidlo „vlastní admin sekce = addon“.
 
 ### 3.5 Autorizace (nová práce v core)
 
-Dnes nejsou role ani oprávnění. Automatické zapnutí addonů tak znamená, že
-každý přihlášený uživatel uvidí všechny sekce všech zapnutých addonů. Je to
-samostatný kus práce v core, ne jen konfigurace:
+Dnes nejsou role ani oprávnění. Do administrace budou chodit i další lidé než
+správce webu, takže autorizace je **podmínkou před zpřístupněním adminu
+dalším uživatelům** a před zapnutím citlivých addonů. Je to samostatný kus
+práce v core, ne jen konfigurace.
 
-- role na entitě `User` a `IAuthorizator` v core,
-- oprávnění deklarovaná modulem (např. ve stejném místě jako admin menu
-  provider), aby addon uměl říct, kdo smí jeho sekci vidět,
-- menu a presentery se řídí oprávněním.
+**Rozhodnuto: dvě role.**
 
-Do jejího vzniku platí výchozí „vypnuto“ pro citlivé addony (3.3).
+- **`admin`** vidí a smí všechno: správu uživatelů, Log aktivit, stránku
+  Balíčky, nastavení a citlivé addony (`api`, `webmcp`, `ai`).
+- **`editor`** smí obsah (stránky, menu, média a content addony), ale ne
+  uživatele, Log, Balíčky ani nastavení.
+
+Jemnější model (např. redaktor jen pro články) se přidá později bez přepisu,
+protože oprávnění deklaruje každý modul.
+
+**Návrh řešení:**
+
+- role na entitě `User` (dnes žádnou nemá) a autorizátor v core postavený na
+  `Nette\Security\Permission`,
+- každý modul administrace deklaruje, jakou roli vyžaduje. Nejpřirozenější je
+  rozšířit `AdminMenuItem` o povinnou roli, takže addon nese i vlastní
+  oprávnění a web nic nepřidává (admin patří do balíčku),
+- kontrola se dělá v `AdminPresenter`, tedy při každém požadavku na
+  presenter. Skrytí položky v menu nestačí, musí se hlídat i přímé volání
+  adresy,
+- identita se dnes vytváří na čtyřech místech s prázdným polem rolí
+  (`PasswordAuthenticator`, `TwoFactorPresenter`, `UserPresenter` a přihlášení
+  přes Google OAuth). Role musí vždy projít všemi, nejlépe přes jednu
+  společnou továrnu na identitu,
+- správa uživatelů smí vytvořit a změnit jen `admin`. Poslední `admin` si
+  nesmí odebrat roli ani se smazat, jinak by se web zamkl,
+- první uživatel vytvořený seedem je `admin`,
+- změny rolí jdou do Logu aktivit (audit už core má), dvoufázové přihlášení
+  (`Admin:TwoFactor`) také.
+
+Do zavedení autorizace platí výchozí „vypnuto“ pro citlivé addony (3.3).
 
 ### 3.6 Admin frontend: kde se sestavuje
 
@@ -533,8 +559,8 @@ staré repozitáře se smažou.
    nemá. *Mitigace:* 3.7.
 2. **Oprávnění neexistují.** Každý přihlášený uživatel vidí všechny sekce všech
    zapnutých addonů, nový addon znamená nový prostor pro útok. *Mitigace:*
-   výchozí „vypnuto“ pro citlivé addony, autorizace v core (3.5), která je
-   samostatná a nezanedbatelná práce.
+   výchozí „vypnuto“ pro citlivé addony, autorizace v core se dvěma rolemi
+   (3.5), která je samostatná a nezanedbatelná práce.
 3. **Frontend assety jsou nejtěžší část.** PHP se registruje automaticky, ale
    admin šablony addonů používají Tailwind třídy a addony mají vlastní JS
    (`gallery-assets`, `ai-assets`). CSS a JS se musí přebuildit pro každou
@@ -579,12 +605,14 @@ staré repozitáře se smažou.
 Weby se staví znovu (kapitola 2), takže není co migrovat. Kroky 1–3 jsou
 podmínkou discovery; krok 8 ověřuje celek.
 
-1. **Semver tagy** u všech balíčků včetně npm `clown-*-assets` a **privátní
-   composer zdroj**.
+1. **Semver tagy** u všech balíčků včetně npm `clown-*-assets`. Privátní
+   composer zdroj se může odložit (kapitola 8).
 2. **Migrace v core a addonech** (3.7), včetně počátečních migrací.
 3. **Core:** dashboard a stránka Log přesunuté z webu, tag pro dashboard widgety,
    tag pro presentery addonů a obrácené pořadí `PresenterFactory` pro modul
-   `Admin` (fallbacky před mapováním webu, 3.4), fundament autorizace (3.5).
+   `Admin` (fallbacky před mapováním webu, 3.4) a autorizace se dvěma rolemi
+   (3.5). Autorizace je podmínkou před přístupem dalších uživatelů do adminu
+   a před zapnutím citlivých addonů.
 4. **`clown/platform`:** discovery v `Bootstrap` (extensions, složky migrací
    a vlastní `Comparator`, opt-out a „výchozí vypnuto“ pro citlivé addony,
    přepis pozic menu, příkaz `clown:assets:entry` pro admin entry z
@@ -606,24 +634,21 @@ podmínkou discovery; krok 8 ověřuje celek.
 Krok 6 (dev stack) je možné udělat nezávisle a kdykoliv dřív: je to
 nejlevnější krok, který okamžitě vyřeší kolizi portů a phpMyAdmin.
 
-## 8. Otevřené otázky
+## 8. Otevřené otázky a rozhodnutí
 
-- **Má mít `clown/platform` povinně všechny addony, nebo jen core?** Návrh: core
-  plus infrastrukturní addony (cache, revisions, front-extras), content addony
-  si web vybírá.
-- **Privátní repozitáře, nebo veřejná Packagist distribuce?** Rozhoduje o
-  privátním composer zdroji.
-- **Rozsah autorizace.** Stačí dvě role (admin, editor) a oprávnění per modul,
-  nebo je potřeba jemnější model?
-- **Varianta admin bundlu (3.6).** Rozhodnout po spiku.
-- **Kde vznikne „základní web“.** Návrh: samostatný `clown/web-skeleton`
-  (jeden composer balíček nemůže být knihovna i šablona projektu). Původní
-  představa byla „v `clown/platform`“. Rozhodnutí je na zadavateli.
-- **Doručení Dockeru webům.** Publikovaný image v registry, nebo build
-  z checkoutu `clown-dev`? Oba nepotřebují composer (3.8).
-- **Kde žije admin JS addonů.** Návrh: v composer balíčku addonu, samostatné
-  npm `clown-*-assets` pro admin se sloučí (3.6). Alternativa: ponechat npm
-  balíčky a generovat seznam do `package.json`.
+Stav: **rozhodnuto** (potvrzeno zadavatelem) nebo **doporučení** (navržená
+výchozí volba, čeká na potvrzení). Žádná z otevřených otázek nebrání
+krokům 1–3 z kapitoly 7.
+
+| Otázka | Stav | Volba | Důvod |
+|---|---|---|---|
+| Rozsah autorizace | rozhodnuto | Dvě role (`admin`, `editor`), viz 3.5. | Do adminu budou chodit další lidé; jemnější model jde přidat později bez přepisu. |
+| Kde vznikne „základní web“ | doporučení | Samostatný `clown/web-skeleton` (3.10). | Jeden composer balíček nemůže být zároveň knihovna a šablona projektu. Původní představa byla „v `clown/platform`“, proto potřebuje potvrzení zadavatele. |
+| Doručení Dockeru webům | doporučení | Build z checkoutu `clown-dev` (git pull). | Nejjednodušší a pro lokální vývoj stačí. Publikovaný image potřebuje registry a CI, což dává smysl až při produkčním nasazení v Dockeru (mimo rozsah). Lze změnit později (3.8). |
+| Má mít `clown/platform` povinně všechny addony? | doporučení | Core plus infrastrukturní addony (cache, revisions, front-extras), content addony si web vybírá. | Web nemá tahat addony, které nepoužívá. |
+| Kde žije admin JS addonů | doporučení | V composer balíčku addonu, samostatné npm `clown-*-assets` pro admin se sloučí (3.6). | Odpadá druhý správce balíčků. Alternativa: ponechat npm balíčky a generovat seznam do `package.json`. |
+| Varianta admin bundlu | doporučení | Začít variantou A (preset v `clown-core-assets`), o B/C rozhodnout po spiku (3.6). | Je to levný první krok, který nic neuzavírá. |
+| Privátní composer zdroj | doporučení | Odložit. Skeleton jednou zkopíruje blok `repositories` a token se řeší jednou. | Skutečný privátní zdroj (Private Packagist, Satis nebo GitHub Packages) se vyplatí, až bude webů víc. Veřejná Packagist distribuce je u licence `proprietary` a privátních repozitářů nepravděpodobná. |
 
 ## 9. Co se musí ověřit při implementaci
 
@@ -748,3 +773,9 @@ Pátá kontrola (2026-12-14, další připomínka kolegy, ověřeno v kódu) opr
   `name` jako veřejný kontrakt addonu (3.3).
 - **Redakce:** zalomení řádků v úvodní poznámce a v kapitole 2 a obecnější
   znění o volbě `autoRefresh` v této kapitole.
+
+Rozhodnutí zadavatele po páté kontrole:
+
+- **Autorizace:** do administrace budou chodit další lidé, proto je autorizace
+  podmínkou před jejich zpřístupněním. Rozsah zatím dvě role (`admin`,
+  `editor`), viz 3.5.
