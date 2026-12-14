@@ -517,7 +517,18 @@ adresáře webu) a údaje zapíše do `config/local.neon` jako
 - Jeden privátní composer zdroj (Private Packagist, Satis nebo GitHub Packages)
   místo opakovaných VCS bloků a tokenů ve webech.
 - Lokální vývoj přes `path` repozitáře patří do konfigurace vývojáře, ne do
-  `composer.json` balíčků (dnes je má natvrdo 16 addonů, viz kapitola 1).
+  `composer.json` balíčků. Balíček má v `repositories` jen `vcs` zdroje
+  svých `clown/*` závislostí z GitHubu (pojmenované `"name": "clown/…"`).
+  Pro vývoj proti lokálnímu checkoutu si vývojář udělá necommitovaný
+  `composer.dev.json` (v `.gitignore`) a přepíše v něm zdroj na `path`:
+
+  ```bash
+  cp composer.json composer.dev.json
+  COMPOSER=composer.dev.json composer config repositories.clown/core path ../clown-core
+  COMPOSER=composer.dev.json composer update
+  ```
+
+  CI si zdroje nastavuje samo z `require` a na `repositories` nezávisí.
 
 ### 3.10 Nový web a skeleton („základní web“)
 
