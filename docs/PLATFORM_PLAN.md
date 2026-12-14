@@ -21,7 +21,7 @@ aktualizovaná po dokončení téhož dne.
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
-| 2 Verze a CI | CI a `vcs` zdroje ve všech 19 PHP balíčcích na lokálních větvích `chore/ci`, lokálně prochází; schéma verzí `0.x` rozhodnuto; čeká secret, zelené CI a tagy | větve `chore/ci` |
+| 2 Verze a CI | CI a `vcs` zdroje ve všech 19 PHP balíčcích na lokálních větvích `chore/ci`, lokálně prochází; CI zelené na GitHubu ve všech 19 PR, schéma `0.x` rozhodnuto; čeká merge PR a tagy | větve `chore/ci` |
 | 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
 
@@ -115,10 +115,11 @@ tagy a verze ve webech, nebo do té doby weby přišpendlit na commit core.
   ve všech 18 addonech včetně `clown-google-auth`, lokálně prochází;
   `clown-affiliate-shorturl` měl ruleset PHPCS s namespace z `clown-redirect`,
   `clown-revisions` jeden nález PHPStan; opraveno)
-- [ ] Push větví `chore/ci` a PR v 19 repozitářích (**po potvrzení**)
-- [ ] Secret `COMPOSER_AUTH` v repozitářích s `clown/*` závislostmi
-  (**po potvrzení**; token s právem číst `clown-*`)
-- [ ] CI na GitHubu je zelené ve všech 19 repozitářích
+- [x] Push větví `chore/ci` a PR v 19 repozitářích
+- [x] Secret `COMPOSER_AUTH` v 17 repozitářích s `clown/*` závislostmi
+  (fine-grained token, Contents: Read-only; platnost hlídat, po vypršení
+  CI padá na 403)
+- [x] CI na GitHubu je zelené ve všech 19 repozitářích (2026-12-14)
 - [ ] Po zavedení tagů přepnout `require` addonů z `*@dev` na verze
   (`clown/core: ^0.1` apod.) a CI tím pádem z `main` na vydané verze
 - [ ] Otagovat PHP balíčky (**po potvrzení před pushem tagů**):
