@@ -22,7 +22,7 @@ aktualizovaná po dokončení téhož dne.
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
-| 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně, necommitnuté (phpunit 168 OK); nutno převést na nový `main` (CI opravy) a projít CI; autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
+| 3 Core | zamčení adminu, presentery addonů, dashboard, Log a Balíčky v core: commitnuté, lokálně zelené (phpunit 174, phpstan, phpcs), oba weby s ním projdou smoke testem; čeká na push, PR a vydání `0.2.0`; autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks`; weby větev `feature/core-0.2` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -97,7 +97,9 @@ jako `0.1.0`, CI je zelené a oba weby jsou na verzích.
 
 **Pořadí vůči fázi 3:** weby jsou na `^0.1`, takže merge fáze 3 do `main`
 je už nerozbije. Zamčení adminu je nekompatibilní změna, vydá se proto jako
-`0.2.0` a do webů se dostane až s jejich přestavbou (fáze 8).
+`0.2.0`. Weby na ni přejdou hned (ne až ve fázi 8): stačilo z nich odstranit
+přebité admin layouty a vlastní admin presentery (Dashboard, Log, Balíčky),
+které teď dodává core. Je to zároveň první ostrý rollout nekompatibilní verze.
 
 - [x] Rozhodnout schéma verzí: `0.x` od `0.1.0` do dokončení platformy, potom `1.0.0` (3.9)
 - [x] Odstranit pevné `path` repozitáře `/clown-*` z `composer.json` všech
@@ -139,22 +141,28 @@ v `clown-core` (necommitnuto, 38 souborů). `phpunit` projde (168 testů), ale
 `phpstan --level 7` a `phpcs` hlásí chyby, část už v `main`. Pořadí vůči
 fázi 2 viz poznámka tam.
 
-- [ ] Dashboard přesunout z `clown-web` do core, tag `clown.dashboardWidget`
-  pro karty addonů (`clown-core`) (*rozpracováno:* `DashboardWidgetRegistry`,
-  `CoreDashboardWidgetProvider`, nová šablona dashboardu)
-- [ ] Stránka Log aktivit a její menu provider do core (`clown-core`)
-  (*rozpracováno:* `Admin/Log/LogPresenter`, `LogAdminMenuProvider`)
-- [ ] Tag `clown.presenterFallback` pro presentery addonů, platí pro libovolný
-  modul (`clown-core`, 3.3) (*rozpracováno*)
-- [ ] `PresenterFactory`: pro modul `Admin` fallbacky před mapováním webu,
-  mimo `Admin` zůstává přednost webu (`clown-core`, 3.4) (*rozpracováno:*
-  včetně testu odkazů `PresenterFallbackLinksTest`)
-- [ ] Allowlist `clownCore.overridable: [Front/*]`, pokus o override pod
-  `Admin/` v debug režimu spadne (`clown-core`, 3.4) (*rozpracováno:*
-  `ForbiddenTemplateOverrideException`, allowlist s `Admin` odmítne už při
-  kompilaci)
-- [ ] Commitnout a zmergovat větev `feature/platform-core-hooks` (**po
-  vyřešení pořadí vůči fázi 2**)
+- [x] Dashboard přesunout z `clown-web` do core, tag `clown.dashboardWidget`
+  pro karty addonů (`clown-core`)
+- [x] Stránka Log aktivit a její menu provider do core (`clown-core`)
+- [x] Tag `clown.presenterFallback` pro presentery addonů, platí pro libovolný
+  modul (`clown-core`, 3.3)
+- [x] `PresenterFactory`: pro modul `Admin` fallbacky před mapováním webu,
+  mimo `Admin` zůstává přednost webu (`clown-core`, 3.4)
+- [x] Allowlist `clownCore.overridable: [Front/*]`, pokus o override pod
+  `Admin/` v debug režimu spadne (`clown-core`, 3.4)
+- [x] Stránka Balíčky (`PackageCatalogService`, `Admin:Packages`) z webů do
+  core, cesta `clownCore.composerLockPath` (`clown-core`); původně plánováno
+  do platformy (fáze 5), ale web ji po zamčení adminu mít nemůže
+- [x] Písma admin tématu (Inter, Ubuntu) do admin layoutů core; weby kvůli nim
+  přebíjely `Admin/@layout.latte` (`clown-core`)
+- [x] Weby: odstranit `override/Admin/`, `App\Module\Admin\*` a jejich služby
+  (`clown-web`, `url-shortener`); ověřeno smoke testem s core z větve
+- [ ] Rebase na nový `main`, PR, zelené CI, merge, vydat `clown/core 0.2.0`
+- [ ] Weby na `clown/core: ^0.2`, smoke test, PR, merge
+- [ ] Addony: při přechodu na `^0.2` přihlásit admin presentery tagem
+  `clown.presenterFallback`. Forwarding stuby webu v `App\Module\Admin`
+  core 0.2 nepoužije. Dnes žádný web addon nemá, proto to nespěchá; nejpozději
+  s fází 5
 - [ ] Autorizace (`clown-core`, 3.5), nezačato:
   - [ ] Role na entitě `User`
   - [ ] Jedna společná továrna na identitu; použít ve všech čtyřech místech
@@ -211,8 +219,8 @@ webu, v libovolné kombinaci addonů.
 - [ ] Opt-out addonů a „výchozí vypnuto“ pro `api`, `webmcp`, `ai`
 - [ ] Přepis pozic menu v konfiguraci
 - [ ] Invalidace cache kontejneru: hash `installed.json` jako statický parametr
-- [ ] Přesun z webu do platformy: `PackageCatalogService` a stránka Balíčky,
-  `RouterFactory`, obecný `SeedCommand`, `AssetManifestResolver`
+- [ ] Přesun z webu do platformy: `RouterFactory`, obecný `SeedCommand`,
+  `AssetManifestResolver` (stránka Balíčky je od fáze 3 v core)
 - [ ] `SeedCommand`: první uživatel je `admin`
 - [ ] Konzolové příkazy `addons:list` a `clown:assets:entry`
 - [ ] `extra.clown` doplnit do všech addonů a smazat zastaralé komentáře o
