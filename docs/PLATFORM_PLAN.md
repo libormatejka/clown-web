@@ -22,7 +22,7 @@ aktualizovaná po dokončení téhož dne.
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
-| 3 Core | vydáno `clown/core 0.2.0` (zamčení adminu, presentery addonů, dashboard, Log a Balíčky v core), oba weby na `^0.2`; autorizace nezačatá, vyjde jako `0.3.0` | `clown-core` |
+| 3 Core | vydáno `clown/core 0.3.0` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor), oba weby na `^0.3`; zbývá úprava vlastního profilu pro editora a převod addonů | `clown-core` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -159,23 +159,38 @@ fázi 2 viz poznámka tam.
   (`clown-web`, `url-shortener`); ověřeno smoke testem s core z větve
 - [x] Rebase na nový `main`, PR, zelené CI, merge, vydat `clown/core 0.2.0`
 - [x] Weby na `clown/core: ^0.2`, smoke test, PR, merge
-- [ ] Addony: při přechodu na `^0.2` přihlásit admin presentery tagem
-  `clown.presenterFallback`. Forwarding stuby webu v `App\Module\Admin`
-  core 0.2 nepoužije. Dnes žádný web addon nemá, proto to nespěchá; nejpozději
-  s fází 5
-- [ ] Autorizace (`clown-core`, 3.5), nezačato:
-  - [ ] Role na entitě `User`
-  - [ ] Jedna společná továrna na identitu; použít ve všech čtyřech místech
-    (`PasswordAuthenticator`, `TwoFactorPresenter`, `UserPresenter`,
-    `GoogleOAuthLoginProvider` v `clown-google-auth`)
-  - [ ] Autorizátor nad `Nette\Security\Permission`
-  - [ ] `AdminMenuItem` s povinnou rolí; menu se filtruje podle role
-  - [ ] Kontrola role v `AdminPresenter` při každém požadavku (ne jen v menu)
-  - [ ] Správu uživatelů smí jen `admin`
-  - [ ] Poslední `admin` si nesmí odebrat roli ani se smazat
-  - [ ] Změny rolí do Logu aktivit
-  - [ ] Role pro stávající admin sekce addonů (`editor` vs. `admin`)
-- [ ] Testy pro vše výše
+- [ ] Addony: při přechodu na novou verzi core (`^0.3`) přihlásit admin
+  presentery tagem `clown.presenterFallback` (forwarding stuby webu
+  v `App\Module\Admin` core od 0.2 nepoužije), doplnit povinnou roli do
+  `AdminMenuItem` (třetí parametr, `Role::Editor` / `Role::Admin`)
+  a v `clown-google-auth` vyrábět identitu přes `IdentityFactory`. Dnes žádný
+  web addon nemá, proto to nespěchá; nejpozději s fází 5
+- [ ] Autorizace (`clown-core`, 3.5), vydáno jako `clown/core 0.3.0`:
+  - [x] Role na entitě `User`; sloupec má v databázi výchozí `admin`, aby
+    stávající uživatelé o práva nepřišli, nový uživatel z kódu je `editor`
+  - [x] Jedna společná továrna na identitu (`IdentityFactory`) v core:
+    `PasswordAuthenticator`, `TwoFactorPresenter`, `UserPresenter`.
+    `GoogleOAuthLoginProvider` je v addonu, viz úkol pro addony výše; jeho
+    identitu bez role mezitím opraví `IdentityRefresher` hned při prvním
+    admin požadavku
+  - [x] Role a stav účtu se při každém admin požadavku srovnají s databází
+    (`IdentityRefresher`): změna role platí hned, deaktivovaný se odhlásí
+  - [x] Autorizátor nad `Nette\Security\Permission` (`AdminAuthorizator`);
+    admin presenter bez deklarace smí jen `admin`
+  - [x] `AdminMenuItem` s povinnou rolí; menu a karty dashboardu se filtrují
+    podle role
+  - [x] Kontrola role v `AdminPresenter` při každém požadavku (403)
+  - [x] Správu uživatelů, Log a Balíčky smí jen `admin`
+  - [x] Poslední aktivní `admin` si nesmí odebrat roli ani se deaktivovat
+  - [x] Přidělení a změny rolí do Logu aktivit
+  - [x] Weby: migrace sloupce `role`, uživatel ze seedu je `admin`
+    (`clown-web`, `url-shortener`); ověřeno end-to-end (redaktor vytvořený
+    přes formulář nevidí ani neotevře Uživatele, Log a Balíčky)
+  - [x] Vydat `clown/core 0.3.0`, weby na `^0.3`
+  - [ ] Editor si zatím nemůže upravit vlastní jméno: „Upravit profil“ vede do
+    správy uživatelů, proto se mu odkaz nezobrazuje. Úprava vlastního účtu
+    v `Admin:Profile`
+- [x] Testy pro vše výše (core: 247 testů)
 
 **Hotovo, když:** web nemůže přebít admin presenter ani šablonu, `editor`
 nevidí a nedostane se na sekce `admin` ani přímou adresou, a dashboard a Log
