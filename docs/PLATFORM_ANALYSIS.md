@@ -508,7 +508,13 @@ adresáře webu) a údaje zapíše do `config/local.neon` jako
 
 ### 3.9 Distribuce a verzování
 
-- **Semver tagy (`^1.0`) jsou podmínka**, ne závěrečný krok. Bez nich je
+- **Semver tagy jsou podmínka**, ne závěrečný krok. **Rozhodnuto:** `0.x`
+  od `0.1.0` do dokončení platformy, potom `1.0.0`. Závislosti mezi balíčky
+  a ve webech jsou `^0.1` apod.; protože `^0.1` povolí jen `0.1.*`,
+  nekompatibilní změna se vydá jako další minor (`0.2.0`) a závislosti
+  v addonech a webech se zvednou spolu s ní. Opravy a zpětně kompatibilní
+  rozšíření jdou jako patch (`0.1.1`). Pořadí vydání: core, pak addony
+  v pořadí grafu závislostí (po změně `*@dev` na verzi), nakonec weby. Bez nich je
   „release platformy = `composer update clown/platform`“ nepředvídatelný,
   protože se zvedne vše na aktuální `main`. Musí být hotové před discovery.
   Týká se to i npm balíčků: `clown-core-assets` a další `clown-*-assets` jsou
@@ -710,6 +716,7 @@ krokům 1–4 z kapitoly 7.
 | Kde žije admin JS addonů | rozhodnuto | V composer balíčku addonu, samostatné npm `clown-*-assets` pro admin se sloučí (3.6). | Odpadá druhý správce balíčků. Alternativa: ponechat npm balíčky a generovat seznam do `package.json`. |
 | Varianta admin bundlu | rozhodnuto | Začít variantou A (preset v `clown-core-assets`), o B/C rozhodnout po spiku (3.6). | Je to levný první krok, který nic neuzavírá. |
 | Privátní composer zdroj | rozhodnuto | Odložit. Skeleton jednou zkopíruje blok `repositories` a token se řeší jednou. | Skutečný privátní zdroj (Private Packagist, Satis nebo GitHub Packages) se vyplatí, až bude webů víc. Veřejná Packagist distribuce je u licence `proprietary` a privátních repozitářů nepravděpodobná. |
+| Schéma verzí | rozhodnuto | `0.x` od `0.1.0`, po dokončení platformy `1.0.0` (3.9). | Fáze 3–6 přinesou několik nekompatibilních změn API core; `0.x` to říká otevřeně. |
 | Jak rozšířit změnu balíčku do webů | rozhodnuto | `clown update` (jeden web) a `clown rollout` (všechny weby ze seznamu) v `clown-dev`, viz 3.11. | Je to hlavní cíl platformy. Wrapper už spouští úkoly v kontejneru webu, takže rollout je jen jejich posloupnost. Alternativa (Dependabot/Renovate PR do každého webu) dává smysl až s CI webů a produkčním nasazením. |
 
 ## 9. Co se musí ověřit při implementaci

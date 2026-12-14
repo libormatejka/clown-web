@@ -21,7 +21,7 @@ aktualizovaná po dokončení téhož dne.
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
-| 2 Verze a CI | CI a `vcs` zdroje ve všech 19 PHP balíčcích na lokálních větvích `chore/ci`, lokálně prochází; čeká push, secret, schéma verzí a tagy | větve `chore/ci` |
+| 2 Verze a CI | CI a `vcs` zdroje ve všech 19 PHP balíčcích na lokálních větvích `chore/ci`, lokálně prochází; schéma verzí `0.x` rozhodnuto; čeká secret, zelené CI a tagy | větve `chore/ci` |
 | 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
 
@@ -103,7 +103,7 @@ pod `Admin/` v debug režimu spadne). Weby dnes táhnou `dev-main` a
 před zavedením verzí by `clown-web` po `composer update` rozbil. Buď nejdřív
 tagy a verze ve webech, nebo do té doby weby přišpendlit na commit core.
 
-- [ ] Rozhodnout schéma verzí (návrh: `0.x` do dokončení platformy, potom `1.0.0`)
+- [x] Rozhodnout schéma verzí: `0.x` od `0.1.0` do dokončení platformy, potom `1.0.0` (3.9)
 - [ ] Odstranit pevné `path` repozitáře `/clown-*` z `composer.json` všech
   addonů a nahradit je `vcs` zdroji; lokální vývoj přes `composer.dev.json`
   (3.9) (*rozpracováno:* commitnuto na `chore/ci` ve všech addonech, čeká
