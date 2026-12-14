@@ -22,7 +22,7 @@ aktualizovaná po dokončení téhož dne.
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
-| 3 Core | vydáno `clown/core 0.3.0` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor), oba weby na `^0.3`; zbývá úprava vlastního profilu pro editora a převod addonů | `clown-core` |
+| 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; zbývá převod addonů na `^0.3` | `clown-core` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -165,7 +165,7 @@ fázi 2 viz poznámka tam.
   `AdminMenuItem` (třetí parametr, `Role::Editor` / `Role::Admin`)
   a v `clown-google-auth` vyrábět identitu přes `IdentityFactory`. Dnes žádný
   web addon nemá, proto to nespěchá; nejpozději s fází 5
-- [ ] Autorizace (`clown-core`, 3.5), vydáno jako `clown/core 0.3.0`:
+- [x] Autorizace (`clown-core`, 3.5), vydáno jako `clown/core 0.3.0`:
   - [x] Role na entitě `User`; sloupec má v databázi výchozí `admin`, aby
     stávající uživatelé o práva nepřišli, nový uživatel z kódu je `editor`
   - [x] Jedna společná továrna na identitu (`IdentityFactory`) v core:
@@ -187,9 +187,9 @@ fázi 2 viz poznámka tam.
     (`clown-web`, `url-shortener`); ověřeno end-to-end (redaktor vytvořený
     přes formulář nevidí ani neotevře Uživatele, Log a Balíčky)
   - [x] Vydat `clown/core 0.3.0`, weby na `^0.3`
-  - [ ] Editor si zatím nemůže upravit vlastní jméno: „Upravit profil“ vede do
-    správy uživatelů, proto se mu odkaz nezobrazuje. Úprava vlastního účtu
-    v `Admin:Profile`
+  - [x] Úprava vlastního účtu v `Admin:Profile:edit` (osobní údaje, změna
+    hesla s ověřením současného), i pro editora; vydáno jako `clown/core
+    0.3.1`, do webů se dostalo jen `composer update` bez změny `composer.json`
 - [x] Testy pro vše výše (core: 247 testů)
 
 **Hotovo, když:** web nemůže přebít admin presenter ani šablonu, `editor`
