@@ -14,12 +14,13 @@ rozšíří se do všech webů** vydáním verze a příkazem pro aktualizaci we
 ## Stav k 2026-12-14
 
 Skutečný stav repozitářů, ověřený na disku. Rozpracovaná práce je zatím jen
-lokálně (necommitnutá), proto u ní checkbox zůstává prázdný.
+lokálně (necommitnutá), proto u ní checkbox zůstává prázdný. Fáze 1
+aktualizovaná po dokončení téhož dne.
 
 | Fáze | Stav | Kde |
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
-| 1 `clown-dev` | wrapper, stack a smoke test napsané, repozitář bez commitu a bez remote, weby nenapojené, chybí README | `~/projects/clown-dev` |
+| 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | CI šablona v 17 PHP addonech (nesledovaná), chybí v `clown-core`, `clown-google-auth` a npm balíčcích; žádný tag | addony |
 | 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
@@ -58,31 +59,26 @@ nezaškrtnutý.
 
 Nezávislé na ostatních fázích, hned řeší kolizi portů a phpMyAdmin.
 
-- [ ] Vytvořit repozitář `clown-dev` (*rozpracováno:* lokální git bez
-  commitu a bez remote; vytvoření na GitHubu **po potvrzení**)
-- [ ] Sdílený stack: reverzní proxy (Traefik), MariaDB, phpMyAdmin
-  (*rozpracováno:* `compose/stack.yml`, Traefik v3, MariaDB 11.8, port 3306
-  se nepublikuje)
-- [ ] Php image a nginx šablona (převzít z `clown-web/.docker`)
-  (*rozpracováno:* `docker/php`, nginx a php-fpm v jednom kontejneru, viz 3.8;
-  `docker/node`)
-- [ ] Compose fragment pro web: `php` kontejner v sdílené síti, adresa
-  `<web>.localhost` (*rozpracováno:* `compose/web.yml`, web nepotřebuje vlastní
-  `docker-compose.yml`)
-- [ ] Wrapper `clown`: `up`, `down`, `exec`, `build` (*rozpracováno:*
-  `bin/clown`, navíc `stack` a `compose`)
-- [ ] `clown init`: vytvoří databázi a uživatele pro web a zapíše údaje do
-  jeho lokální konfigurace (místo pevného `clownweb_coreonly`)
-  (*rozpracováno:* zapisuje `config/local.neon` s `parameters.doctrine.*`,
-  oba weby ho už načítají v `Bootstrap`)
-- [ ] Smoke test `clown-dev` (`tests/smoke.sh`: dva weby, izolace databází,
-  phpMyAdmin) projde (*rozpracováno:* napsaný, běh neověřen)
-- [ ] Ověřit adresy `*.localhost` v prostředí WSL2 (prohlížeč i curl)
-- [ ] Napojit `clown-web` na `clown-dev`
-- [ ] Napojit `url-shortener` na `clown-dev`
-- [ ] Odebrat `mariadb`, `phpmyadmin` a `nginx` z `docker-compose.yml` obou webů
-- [ ] README `clown-dev`: instalace, přidání nového nástroje, přidání webu
-  (chybí, přestože na něj `bin/clown` a compose soubory odkazují)
+- [x] Vytvořit repozitář `clown-dev` (privátní, `libormatejka/clown-dev`)
+- [x] Sdílený stack: reverzní proxy (Traefik), MariaDB, phpMyAdmin
+  (`compose/stack.yml`, port 3306 se nepublikuje)
+- [x] Php image a nginx šablona (převzít z `clown-web/.docker`): `docker/php`,
+  nginx a php-fpm v jednom kontejneru (3.8), a `docker/node`
+- [x] Compose fragment pro web: `php` kontejner v sdílené síti, adresa
+  `<web>.localhost` (`compose/web.yml`)
+- [x] Wrapper `clown`: `up`, `down`, `exec`, `build` (navíc `stack` a `compose`)
+- [x] `clown init`: vytvoří databázi a uživatele pro web a zapíše údaje do
+  jeho lokální konfigurace (`config/local.neon`, `parameters.doctrine.*`)
+- [x] Smoke test `clown-dev` (`tests/smoke.sh`) projde: 46 kontrol OK
+  (2026-12-14)
+- [x] Ověřit adresy `*.localhost` v prostředí WSL2 (prohlížeč ve Windows i curl)
+- [x] Napojit `clown-web` na `clown-dev` (Makefile volá wrapper `clown`,
+  smoke test webu projde)
+- [x] Napojit `url-shortener` na `clown-dev` (stejně; větev
+  `feature/clown-dev` v `url-shortener`)
+- [x] Odebrat vlastní Docker z obou webů (`.docker/`, `local.neon.dist`);
+  weby nemají žádný `docker-compose.yml`
+- [x] README `clown-dev`: instalace, přidání nového nástroje, přidání webu
 
 Poznámka: port 80 dnes na stroji drží kontejner `Nginx` z `collectorboy`.
 Do jeho přesunu pod `clown-dev` je potřeba `CLOWN_HTTP_PORT` jiný než 80

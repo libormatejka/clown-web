@@ -5,6 +5,7 @@
 /log/*
 !/log/.gitkeep
 /config/local.neon
+/config/local.neon.bak
 /config/manifest-assets.json
 /www/assets/
 /www/media/*

@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 email, password = sys.argv[1], sys.argv[2]
-base = sys.argv[3] if len(sys.argv) > 3 else 'http://localhost:8081'
+base = sys.argv[3] if len(sys.argv) > 3 else 'http://clown-web.localhost'
 
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 failures = []
