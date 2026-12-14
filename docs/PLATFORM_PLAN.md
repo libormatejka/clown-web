@@ -21,8 +21,8 @@ aktualizovaná po dokončení téhož dne.
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
-| 2 Verze a CI | CI a `vcs` zdroje ve všech 19 PHP balíčcích na lokálních větvích `chore/ci`, lokálně prochází; CI zelené na GitHubu ve všech 19 PR, schéma `0.x` rozhodnuto; čeká merge PR a tagy | větve `chore/ci` |
-| 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
+| 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
+| 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně, necommitnuté (phpunit 168 OK); nutno převést na nový `main` (CI opravy) a projít CI; autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -90,29 +90,21 @@ phpMyAdmin vidí obě databáze a nový nástroj lze přidat jen v `clown-dev`.
 ## Fáze 2: Verze a distribuce (3.9)
 
 Tagy jsou základ rolloutu (3.11): web drží verze balíčků a změna se do něj
-dostane až vydáním nové verze. Žádný balíček dnes nemá tag.
+dostane až vydáním nové verze.
 
-Stav 2026-12-14: všechny PHP balíčky mají lokální větev `chore/ci`
-(v `clown-core` ve worktree `~/projects/clown-core-ci`) s CI a `vcs` zdroji.
-Kroky z `ci.yml` (composer update proti `main` z GitHubu, PHPUnit, PHPStan,
-PHPCS) prošly lokálně ve všech 19 balíčcích. Na GitHub zatím nic nešlo.
+Stav 2026-12-14: hotovo. Všech 19 PHP balíčků a 4 npm balíčky jsou vydané
+jako `0.1.0`, CI je zelené a oba weby jsou na verzích.
 
-**Pořadí vůči fázi 3:** změny v core z fáze 3 zamykají admin (override šablon
-pod `Admin/` v debug režimu spadne). Weby dnes táhnou `dev-main` a
-`clown-web` přebíjí `Admin/@layout.latte`, takže merge fáze 3 do `main`
-před zavedením verzí by `clown-web` po `composer update` rozbil. Buď nejdřív
-tagy a verze ve webech, nebo do té doby weby přišpendlit na commit core.
+**Pořadí vůči fázi 3:** weby jsou na `^0.1`, takže merge fáze 3 do `main`
+je už nerozbije. Zamčení adminu je nekompatibilní změna, vydá se proto jako
+`0.2.0` a do webů se dostane až s jejich přestavbou (fáze 8).
 
 - [x] Rozhodnout schéma verzí: `0.x` od `0.1.0` do dokončení platformy, potom `1.0.0` (3.9)
-- [ ] Odstranit pevné `path` repozitáře `/clown-*` z `composer.json` všech
-  addonů a nahradit je `vcs` zdroji; lokální vývoj přes `composer.dev.json`
-  (3.9) (*rozpracováno:* commitnuto na `chore/ci` ve všech addonech, čeká
-  na push a merge)
-- [ ] CI pro `clown-core` (phpunit, phpstan, phpcs) (*rozpracováno:*
-  `chore/ci` opravuje 18 nálezů PHPStan a 21 PHPCS z `main`, lokálně vše
-  prochází; čeká na push a merge)
-- [ ] CI pro addony: testy proti aktuálnímu core (*rozpracováno:* `ci.yml`
-  ve všech 18 addonech včetně `clown-google-auth`, lokálně prochází;
+- [x] Odstranit pevné `path` repozitáře `/clown-*` z `composer.json` všech
+  addonů a nahradit je `vcs` zdroji; lokální vývoj přes `composer.dev.json` (3.9)
+- [x] CI pro `clown-core` (phpunit, phpstan, phpcs); opraveno 18 nálezů
+  PHPStan a 21 PHPCS z `main`
+- [x] CI pro addony (`ci.yml` ve všech 18 addonech včetně `clown-google-auth`;
   `clown-affiliate-shorturl` měl ruleset PHPCS s namespace z `clown-redirect`,
   `clown-revisions` jeden nález PHPStan; opraveno)
 - [x] Push větví `chore/ci` a PR v 19 repozitářích
@@ -120,17 +112,22 @@ tagy a verze ve webech, nebo do té doby weby přišpendlit na commit core.
   (fine-grained token, Contents: Read-only; platnost hlídat, po vypršení
   CI padá na 403)
 - [x] CI na GitHubu je zelené ve všech 19 repozitářích (2026-12-14)
-- [ ] Po zavedení tagů přepnout `require` addonů z `*@dev` na verze
-  (`clown/core: ^0.1` apod.) a CI tím pádem z `main` na vydané verze
-- [ ] Otagovat PHP balíčky (**po potvrzení před pushem tagů**):
-  `clown-core`, `clown-taxonomy`, `clown-gallery`, `clown-revisions`,
-  `clown-cache`, `clown-front-extras`, `clown-redirect`, `clown-blocks`,
-  `clown-articles`, `clown-portfolio`, `clown-podcast`, `clown-blog`,
-  `clown-post`, `clown-reviews`, `clown-api`, `clown-webmcp`, `clown-ai`,
-  `clown-google-auth`, `clown-affiliate-shorturl`
-- [ ] Otagovat npm balíčky (`clown-core-assets`, `clown-gallery-assets`,
-  `clown-ai-assets`, `clown-reviews-assets`), nebo je sloučit do addonů (fáze 6)
-- [ ] V `clown-web` a `url-shortener` nahradit `dev-main` a `#master` verzemi
+- [x] Přepnout `require` addonů z `*@dev` na `^0.1`; CI tím testuje proti
+  vydaným verzím
+- [x] Otagovat PHP balíčky `0.1.0` v pořadí grafu závislostí: `clown-core`;
+  `taxonomy`, `revisions`, `cache`, `front-extras`, `redirect`, `blocks`,
+  `api`, `webmcp`, `ai`, `google-auth`, `affiliate-shorturl`; `gallery`,
+  `portfolio`; `articles`, `blog`, `podcast`, `post`, `reviews`
+- [x] Otagovat npm balíčky `0.1.0` (`clown-core-assets`, `clown-gallery-assets`,
+  `clown-ai-assets`, `clown-reviews-assets`); sloučení admin JS do addonů
+  zůstává ve fázi 6
+- [x] V `clown-web` a `url-shortener` nahradit `dev-main` a `#master` verzemi
+  (`clown/core: ^0.1`, `clown-core-assets#semver:^0.1.0`), smoke testy prošly
+- [ ] Šablonu `ci.yml` v `clown-core` srovnat s addony (komentář o verzích);
+  stačí s příští změnou core
+- [ ] `clown build` neumí `npm install` soukromých `github:` závislostí
+  (node kontejner nemá SSH klíč ani token); řešit v `clown-dev`, nejpozději
+  s rolloutem (3.11) nebo sloučením admin JS do addonů (fáze 6)
 
 **Hotovo, když:** žádný web neodkazuje na `dev-main` ani `#master` a změna v
 `main` balíčku se projeví až po vydání tagu.

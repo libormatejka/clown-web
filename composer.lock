@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4bc07749ebf9d87aac8f9a42151ff3c6",
+    "content-hash": "8bf03fdefbffc05e857b1456b8524dc2",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -63,16 +63,16 @@
         },
         {
             "name": "clown/core",
-            "version": "dev-main",
+            "version": "0.1.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:libormatejka/clown-core.git",
-                "reference": "c42ec13e0bdf532e550dbc052c574f03cf87418d"
+                "reference": "473d72732efaf0f565e445e64b80da318a698f1a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/c42ec13e0bdf532e550dbc052c574f03cf87418d",
-                "reference": "c42ec13e0bdf532e550dbc052c574f03cf87418d",
+                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/473d72732efaf0f565e445e64b80da318a698f1a",
+                "reference": "473d72732efaf0f565e445e64b80da318a698f1a",
                 "shasum": ""
             },
             "require": {
@@ -97,7 +97,6 @@
                 "squizlabs/php_codesniffer": "^4.0",
                 "symfony/cache": "^7.4"
             },
-            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -114,10 +113,10 @@
             ],
             "description": "Clown CMS – core balíček (admin menu/route/content provider registry, šablonový override, auth extension point)",
             "support": {
-                "source": "https://github.com/libormatejka/clown-core/tree/main",
+                "source": "https://github.com/libormatejka/clown-core/tree/0.1.0",
                 "issues": "https://github.com/libormatejka/clown-core/issues"
             },
-            "time": "2026-11-24T22:51:53+00:00"
+            "time": "2026-12-14T18:33:26+00:00"
         },
         {
             "name": "contributte/console",
@@ -4498,9 +4497,7 @@
     "packages-dev": [],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "clown/core": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
