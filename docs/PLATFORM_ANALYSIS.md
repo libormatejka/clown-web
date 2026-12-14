@@ -5,7 +5,7 @@
 > nad sdílenou vrstvou, aby se v každém webu řešil **jen frontend** a
 > administrace, Docker a build zůstaly na jednom místě. Navazuje na
 > [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md), který popisuje stav
-> dnes.
+> dnes. Postup implementace je v [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md).
 >
 > Revize: dokument byl pětkrát zkontrolován proti kódu a opraven (viz
 > kapitola 10, poslední revize 2026-12-14). Tvrzení o současném stavu jsou
@@ -603,43 +603,43 @@ staré repozitáře se smažou.
 
 ## 7. Postup (od nejmenšího rizika)
 
-Weby se staví znovu (kapitola 2), takže není co migrovat. Kroky 1–3 jsou
-podmínkou discovery; krok 8 ověřuje celek.
+Podrobný postup s checkboxy je v [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) a je
+autoritativní; tady je jen přehled. Weby se staví znovu (kapitola 2), takže
+není co migrovat. Fáze 1–4 jsou podmínkou platformy; fáze 8 ověřuje celek.
 
-1. **Semver tagy** u všech balíčků včetně npm `clown-*-assets`. Privátní
-   composer zdroj se může odložit (kapitola 8).
-2. **Migrace v core a addonech** (3.7), včetně počátečních migrací.
+1. **`clown-dev`:** sdílený stack, Docker pro weby a `init` s vlastní databází
+   pro každý web (3.8). Nezávislé na ostatních fázích, nejlevnější krok, který
+   okamžitě vyřeší kolizi portů a phpMyAdmin.
+2. **Semver tagy a CI** u všech balíčků včetně npm `clown-*-assets` (3.9).
+   Privátní composer zdroj se může odložit (kapitola 8).
 3. **Core:** dashboard a stránka Log přesunuté z webu, tag pro dashboard widgety,
-   tag pro presentery addonů a obrácené pořadí `PresenterFactory` pro modul
-   `Admin` (fallbacky před mapováním webu, 3.4) a autorizace se dvěma rolemi
-   (3.5). Autorizace je podmínkou před přístupem dalších uživatelů do adminu
-   a před zapnutím citlivých addonů.
-4. **`clown/platform`:** discovery v `Bootstrap` (extensions, složky migrací
-   a vlastní `Comparator`, opt-out a „výchozí vypnuto“ pro citlivé addony,
-   přepis pozic menu, příkaz `clown:assets:entry` pro admin entry z
-   `extra.clown.adminEntry` bez vypnutých addonů),
-   invalidace cache, zamčený `Admin/` (šablony i presentery, 3.4),
-   `PackageCatalogService` a stránka Balíčky, `RouterFactory`, obecný
-   `SeedCommand`, `AssetManifestResolver`. Doctrine mapping a runtime hook si
-   řeší addon ve své extension. Nejdřív na `clown-affiliate-shorturl`.
-5. **Admin frontend:** varianta A (preset v `clown-core-assets`, 3.6) včetně
+   tag pro presentery addonů, obrácené pořadí `PresenterFactory` pro modul
+   `Admin` (3.4), zamčení šablon a autorizace se dvěma rolemi (3.5). Autorizace
+   je podmínkou před přístupem dalších uživatelů do adminu a před zapnutím
+   citlivých addonů.
+4. **Migrace v core a addonech** (3.7), včetně počátečních migrací a vlastního
+   `Comparator`. Generují se až po přidání role na `User` (krok 3), aby je
+   počáteční migrace jádra obsahovala.
+5. **`clown/platform`:** prototyp na `clown-affiliate-shorturl`, potom
+   discovery v `Bootstrap` (extensions, složky migrací, opt-out a „výchozí
+   vypnuto“ pro citlivé addony, přepis pozic menu, příkaz `clown:assets:entry`,
+   invalidace cache), `PackageCatalogService` a stránka Balíčky,
+   `RouterFactory`, obecný `SeedCommand`, `AssetManifestResolver`. Doctrine
+   mapping a runtime hook si řeší addon ve své extension.
+6. **Admin frontend:** varianta A (preset v `clown-core-assets`, 3.6) včetně
    zapojení admin JS addonů z jejich composer balíčků, potom spike a
    rozhodnutí o B/C.
-6. **`clown-dev`:** sdílený stack, Docker pro weby a `init` s vlastní databází
-   pro každý web (3.8).
-7. **Skeleton** `clown/web-skeleton`.
+7. **Skeleton** `clown/web-skeleton` (3.10).
 8. **Znovu postavit `clown-web` a `url-shortener`** ze skeletonu a staré
-   repozitáře smazat. Co v nich po sestavení zbude navíc, patří do platformy
-   nebo core.
-
-Krok 6 (dev stack) je možné udělat nezávisle a kdykoliv dřív: je to
-nejlevnější krok, který okamžitě vyřeší kolizi portů a phpMyAdmin.
+   repozitáře archivovat. Co v nich po sestavení zbude navíc, patří do
+   platformy nebo core.
+9. **Dokumentace a úklid.**
 
 ## 8. Otevřené otázky a rozhodnutí
 
 Stav: **rozhodnuto** (potvrzeno zadavatelem) nebo **doporučení** (navržená
 výchozí volba, čeká na potvrzení). Žádná z otevřených otázek nebrání
-krokům 1–3 z kapitoly 7.
+krokům 1–4 z kapitoly 7.
 
 | Otázka | Stav | Volba | Důvod |
 |---|---|---|---|
@@ -782,3 +782,6 @@ Rozhodnutí zadavatele po páté kontrole:
   `editor`), viz 3.5.
 - **Základní web:** samostatný `clown/web-skeleton`, ne součást
   `clown/platform` (3.10, kapitola 8).
+- **Plán:** postup implementace je rozepsaný v `PLATFORM_PLAN.md`. Pořadí
+  v kapitole 7 je s ním srovnané (`clown-dev` první, autorizace před
+  migracemi).
