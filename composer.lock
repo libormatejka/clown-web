@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9c86d78b74bf88d6f7aa0b309a42e467",
+    "content-hash": "409c5f0fdb6a05eba3c79cfead287b26",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -63,16 +63,16 @@
         },
         {
             "name": "clown/core",
-            "version": "0.2.0",
+            "version": "0.3.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:libormatejka/clown-core.git",
-                "reference": "48d6353957cc5c1c151a86a59901340bee42ef73"
+                "reference": "fee25ba5ead5c288a0233cc67c33f1fd27c876a6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/48d6353957cc5c1c151a86a59901340bee42ef73",
-                "reference": "48d6353957cc5c1c151a86a59901340bee42ef73",
+                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/fee25ba5ead5c288a0233cc67c33f1fd27c876a6",
+                "reference": "fee25ba5ead5c288a0233cc67c33f1fd27c876a6",
                 "shasum": ""
             },
             "require": {
@@ -113,10 +113,10 @@
             ],
             "description": "Clown CMS – core balíček (admin menu/route/content provider registry, šablonový override, auth extension point)",
             "support": {
-                "source": "https://github.com/libormatejka/clown-core/tree/0.2.0",
+                "source": "https://github.com/libormatejka/clown-core/tree/0.3.0",
                 "issues": "https://github.com/libormatejka/clown-core/issues"
             },
-            "time": "2026-12-14T20:40:11+00:00"
+            "time": "2026-12-14T21:24:21+00:00"
         },
         {
             "name": "contributte/console",
