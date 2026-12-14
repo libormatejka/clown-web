@@ -20,7 +20,7 @@ aktualizovaná po dokončení téhož dne.
 | Fáze | Stav | Kde |
 |---|---|---|
 | 0 Rozhodnutí | hotovo | |
-| 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně); chybí jen ověření `*.localhost` v prohlížeči | `libormatejka/clown-dev` |
+| 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | CI šablona v 17 PHP addonech (nesledovaná), chybí v `clown-core`, `clown-google-auth` a npm balíčcích; žádný tag | addony |
 | 3 Core | zamčení adminu, presentery addonů, dashboard a Log hotové lokálně (phpunit 168 OK, phpstan a phpcs hlásí chyby); autorizace nezačatá | `clown-core`, větev `feature/platform-core-hooks` |
 | 4–9 | nezačato | |
@@ -71,9 +71,7 @@ Nezávislé na ostatních fázích, hned řeší kolizi portů a phpMyAdmin.
   jeho lokální konfigurace (`config/local.neon`, `parameters.doctrine.*`)
 - [x] Smoke test `clown-dev` (`tests/smoke.sh`) projde: 46 kontrol OK
   (2026-12-14)
-- [ ] Ověřit adresy `*.localhost` v prostředí WSL2 (prohlížeč i curl)
-  (*rozpracováno:* `getent` a curl ve WSL2 fungují, prohlížeč ve Windows
-  neověřen)
+- [x] Ověřit adresy `*.localhost` v prostředí WSL2 (prohlížeč ve Windows i curl)
 - [x] Napojit `clown-web` na `clown-dev` (Makefile volá wrapper `clown`,
   smoke test webu projde)
 - [x] Napojit `url-shortener` na `clown-dev` (stejně; větev
