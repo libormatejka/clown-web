@@ -2,6 +2,7 @@
 
 namespace App\Model\Command;
 
+use Clown\Core\Auth\Role;
 use Clown\Core\Entity\Menu;
 use Clown\Core\Entity\MenuItem;
 use Clown\Core\Entity\Page;
@@ -52,6 +53,8 @@ final class SeedCommand extends Command
 			$user->setPhone(null);
 			$user->setPassword($this->passwords->hash($plainPassword));
 			$user->setStatus(1);
+			// Uživatel ze seedu je správce webu (nový uživatel je jinak redaktor)
+			$user->setRole(Role::Admin);
 			$user->setCreatedAt(new DateTime());
 			$user->setGoogleLoginEnabled(false);
 			$user->setTwoFactorEnabled(false);
