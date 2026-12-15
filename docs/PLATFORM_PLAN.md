@@ -25,7 +25,8 @@ aktualizovaná po dokončení téhož dne.
 | 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
 | 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
-| 6–9 | nezačato | |
+| 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
+| 7–9 | nezačato | |
 
 ## Pravidla
 
@@ -328,17 +329,56 @@ se nezaregistruje.
 
 ## Fáze 6: Admin frontend (3.6)
 
-- [ ] Preset v `clown-core-assets`: admin entry, webpack konfigurace včetně
-  TinyMCE pravidla, jedna obecná `@source` cesta `vendor/clown/**`
-- [ ] Admin JS addonů přesunout do jejich composer balíčků (`assets/admin/`),
-  `extra.clown.adminEntry` (`clown-gallery`, `clown-ai`)
-- [ ] `clown:assets:entry` generuje entry bez vypnutých addonů
-- [ ] `clown build` v `clown-dev`: `composer install`, `clown:assets:entry`,
-  `npm run build`
-- [ ] Ověřit relativní cestu `@source` při symlinkované instalaci balíčku
-- [ ] Ověřit, že se sdílené závislosti (jQuery, TinyMCE) nezdvojí
-- [ ] Odstranit `assets/admin.js` a admin část `webpack.config.js` z webů
-- [ ] Spike varianty B/C (velikost CSS, doručení do `www/`) a rozhodnutí
+Stav 2026-12-15: hotovo a vydáno: `clown-core-assets 0.1.1`,
+`clown/gallery 0.2.3`, `clown/ai 0.2.2`, `clown/platform 0.1.1`, `clown-dev`
+(PR #1), oba weby na presetu (smoke test 20/20, v prohlížeči bez chyb JS).
+Ověřeno na testovacím webu se
+všemi addony: build přes `clown build`, admin e2e 79/79, headless Chromium
+na stránkách s TinyMCE, AI a galerií bez chyb JS (editory, AI tlačítka i
+mřížka galerie se vykreslí).
+
+- [x] Preset v `clown-core-assets`: `webpack.js` (`createConfig({ rootDir,
+  entries })`) s admin entry (`admin/index.js`), pravidly včetně TinyMCE a
+  Tailwindem. Preset nese i závislosti buildu a administrace (webpack,
+  loadery, Tailwind, jQuery, TinyMCE, Nette forms, datagrid), web má v
+  `package.json` jen `@libormatejka/clown-core-assets`. `@source` je jedna
+  obecná cesta `vendor/clown/**/*.{latte,php,js}`; CSS s ní preset
+  vygeneruje do `assets/.generated/admin.css` ve webu, takže relativní cesty
+  počítá od webu
+- [x] Admin JS addonů v jejich composer balíčcích (`assets/admin/`),
+  `extra.clown.adminEntry`: `clown/gallery` (GalleryManager, bez mrtvého API
+  tokenu, API médií v core ověřuje session) a `clown/ai` (AIChat, styl
+  gramatické kontroly převedený z SCSS na CSS). Npm balíčky
+  `clown-gallery-assets` a `clown-ai-assets` tím přestávají být potřeba
+  (archivace s ostatními starými repozitáři ve fázi 8, po potvrzení)
+- [x] `clown:assets:entry` generuje entry bez vypnutých addonů (ověřeno:
+  vypnutý `ai` v bundlu není). Nalezená chyba platformy: vypnutý addon s
+  konfigurační sekcí ve webu (např. API klíče) shodil kompilaci („Found
+  section … extension is missing“); platforma teď pod jeho názvem
+  zaregistruje prázdného zástupce (`clown/platform 0.1.1`)
+- [x] `clown build` v `clown-dev`: `composer install`, `clown:assets:entry`
+  (web na platformě), `npm install` (chybí `node_modules`, nebo se změnil
+  `package.json`/lock), `npm run build`. Npm dostane přístup k privátním
+  `github:` balíčkům přes token z `COMPOSER_AUTH`/`auth.json` (proměnné
+  `GIT_CONFIG_*`, nic na disku ani na příkazové řádce)
+- [x] Relativní cesta `@source` při symlinkované instalaci: addony jako
+  symlink ve `vendor/clown/` (composer `path`) Tailwind projde a import
+  `tinymce` z jejich JS se najde (`resolve.modules` s `node_modules` webu)
+- [x] Sdílené závislosti se nezdvojí: jQuery, TinyMCE i Nette forms jsou v
+  `node_modules` i v bundlu jednou
+- [x] `assets/admin.js`, Tailwind shim administrace a `postcss.config.js`
+  z webů pryč, `webpack.config.js` jen předá front entry presetu
+- [x] Spike variant B/C. Admin CSS jen s core 143,5 KB, se všemi 18 addony
+  151,2 KB (+5 %), admin JS +34 KB: větší CSS u B by nevadilo. Web ale
+  Node potřebuje dál pro svůj front (`front.js`, `style.css`), takže B by
+  Node z webu neodstranila, jen by přidala doručení hotového bundlu do
+  `www/` a slučování manifestu. **Rozhodnutí: zůstává varianta A**; znovu
+  zvážit ve fázi 7, pokud skeleton front bez Node zvládne
+
+Mimochodem zjištěno (beze změny, chování je stejné jako dřív):
+`window.jQuery` je v administraci `undefined`, protože `ProvidePlugin`
+přepisuje výraz `window.jQuery` na import modulu. Kód presetu i addonů
+jQuery dostává přes import, chyby to nezpůsobuje.
 
 **Hotovo, když:** web nemá žádný vlastní admin JS ani webpack konfiguraci
 pro admin a admin addonů funguje jen z jejich balíčků.

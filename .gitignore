@@ -8,6 +8,7 @@
 /config/local.neon.bak
 /config/manifest-assets.json
 /www/assets/
+/assets/.generated/
 /www/media/*
 !/www/media/.gitkeep
 /.docker/data/

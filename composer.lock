@@ -135,16 +135,16 @@
         },
         {
             "name": "clown/platform",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "source": {
                 "type": "git",
                 "url": "git@github.com:libormatejka/clown-platform.git",
-                "reference": "a1aed53953c511c74629b55e0f6fe49d814ce509"
+                "reference": "8b5c3eafd83c26e200c547e84624dc6f44ac4bb7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/libormatejka/clown-platform/zipball/a1aed53953c511c74629b55e0f6fe49d814ce509",
-                "reference": "a1aed53953c511c74629b55e0f6fe49d814ce509",
+                "url": "https://api.github.com/repos/libormatejka/clown-platform/zipball/8b5c3eafd83c26e200c547e84624dc6f44ac4bb7",
+                "reference": "8b5c3eafd83c26e200c547e84624dc6f44ac4bb7",
                 "shasum": ""
             },
             "require": {
@@ -182,10 +182,10 @@
             ],
             "description": "Clown CMS – platforma: discovery addonů, router, seed a assety pro weby postavené na clown/core",
             "support": {
-                "source": "https://github.com/libormatejka/clown-platform/tree/0.1.0",
+                "source": "https://github.com/libormatejka/clown-platform/tree/0.1.1",
                 "issues": "https://github.com/libormatejka/clown-platform/issues"
             },
-            "time": "2026-12-15T14:12:16+00:00"
+            "time": "2026-12-15T15:50:50+00:00"
         },
         {
             "name": "contributte/console",

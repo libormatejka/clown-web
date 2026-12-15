@@ -35,7 +35,7 @@ smoke:
 # Kontejner běží pod uid vývojáře, takže oprava práv je potřeba jen pro soubory ze starého
 # Dockeru webu (vlastník root nebo uid 82).
 fix-perms:
-	$(CLOWN) exec --root php chown -R www-data:www-data vendor node_modules temp log www/media
+	$(CLOWN) exec --root php chown -R www-data:www-data vendor node_modules temp log www/media www/assets
 
 # Vstup do PHP kontejneru
 exec\:php:
