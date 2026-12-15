@@ -49,6 +49,25 @@ Přechod ze starého Dockeru webu: soubory, které vytvořil, patří rootovi. J
 
 `make seed` přijímá volby `--email` a `--password` (bez hesla se vygeneruje náhodné).
 
+## Migrace
+
+Schéma zakládají migrace balíčků: `clown/core` (od 0.3.2) i každý addon s entitami mají vlastní
+`migrations/` s počáteční migrací, web je jen zaregistruje v `config/doctrine.neon`
+(`doctrine.migrations.directories`). Vlastní složka `migrations/` webu je pro změny, které patří jen
+webu. `make migrate` (deploy) i `make db` (čistá databáze + seed) tak dají kompletní schéma bez
+`schema-tool:create`.
+
+Databázi, která tabulky core už má ze starších migrací webu, počáteční migrace core převezme: nic
+nespustí a jen se zapíše jako provedená. Staré záznamy webu (`App\Migrations\Version20261027132202`,
+`…150421`, `Version20261120120000`, `Version20261214200000`) pak `migrate` hlásí jako neregistrované;
+jednou je smažte:
+
+```bash
+for v in Version20261027132202 Version20261027150421 Version20261120120000 Version20261214200000; do
+	clown exec php php bin/console migrations:version "App\Migrations\$v" --delete --no-interaction
+done
+```
+
 ## Test
 
 ```bash
@@ -77,13 +96,14 @@ nepoužijí. Vlastní admin sekce se dělá jako addon.
 
 1. `composer require clown/<addon>` + `repositories` blok ve `composer.json`.
 2. `config/common.neon` — `extensions:` + konfigurační sekce (pokud addon nějaké parametry potřebuje).
-3. `config/doctrine.neon` — nový `mapping:` blok (`vendor/clown/<addon>/src/Entity`, namespace `Clown\<Addon>\Entity`).
+3. `config/doctrine.neon` — nový `mapping:` blok (`vendor/clown/<addon>/src/Entity`, namespace `Clown\<Addon>\Entity`)
+   a adresář migrací v `doctrine.migrations.directories` (`Clown\<Addon>\Migrations: %appDir%/../vendor/clown/<addon>/migrations`).
 4. Pro content addon navíc `config/common.neon` `services:` — `GenericContentProvider('<Type>', '<Label>',
    Entity::class, TagEntity::class, '<previewRoutePrefix>', <hasGallery: bool>)` s tagy
    `[clown.contentProvider, clown.taggable]`.
-5. Pokud addon má presenter s raw (neautowirovatelným) konstruktorovým parametrem (vzor `AiPresenter`),
-   zaregistrovat forwarding stub jako explicitní službu v `services:` se jmenným argumentem.
-6. `rm -rf temp/cache` + `make migrate` (nová entita = nová migrace) + `orm:validate-schema --skip-sync`.
-7. `make smoke` pro kontrolu regrese.
+5. `rm -rf temp/cache` + `make migrate` (založí tabulky addonu jeho migrací) + `orm:validate-schema --skip-sync`.
+6. `make smoke` pro kontrolu regrese.
+
+Admin presentery addonů (od verze 0.2) se registrují samy, forwarding stuby ve webu nejsou potřeba.
 
 Plný katalog všech balíčků (co dávají, na čem závisí) je na větvi `main` v README.

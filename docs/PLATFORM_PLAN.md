@@ -23,7 +23,8 @@ aktualizovaná po dokončení téhož dne.
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
 | 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
-| 4–9 | nezačato | |
+| 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
+| 5–9 | nezačato | |
 
 ## Pravidla
 
@@ -226,18 +227,43 @@ Poznámka k pořadí: migrace jádra se generují až po přidání role na `Use
 (fáze 3), aby počáteční migrace obsahovala sloupec. Do vzniku prvního
 produkčního webu lze počáteční migrace přegenerovat.
 
-- [ ] Počáteční migrace `clown-core` ze stávajících osmi tabulek
-  (`media_library`, `menu`, `menu_item`, `page`, `user`, `login_attempt`,
-  `log_type`, `log`), složka `migrations/` v balíčku
-- [ ] Počáteční migrace ve všech balíčcích s entitou, **v pořadí grafu
-  závislostí** (časové značky): `taxonomy`, `gallery`, `revisions`,
+Stav 2026-12-15: hotovo a vydáno: `clown/core 0.3.2`, 13 addonů `0.2.1`,
+oba weby na `^0.3.2`. S vydanými verzemi z GitHubu znovu ověřeno: čistá
+databáze + `migrate` pro všech 5 kombinací bez rozdílu ve schématu
+a e2e administrace se všemi addony.
+
+- [x] Počáteční migrace `clown-core` z osmi tabulek (`log`, `log_type`,
+  `login_attempt`, `media_library`, `menu`, `menu_item`, `page`, `user`),
+  složka `migrations/` v balíčku, `Version20261215000000`
+- [x] Počáteční migrace ve 13 addonech s entitou, časové značky v pořadí
+  grafu (`Version20261215000100` až `…001300`): `taxonomy`, `gallery`,
   `redirect`, `blocks`, `articles`, `portfolio`, `podcast`, `blog`, `post`,
-  `reviews`, `api`, `webmcp`, `affiliate-shorturl`
-- [ ] Vlastní `Comparator` (řazení podle časové značky bez namespace),
-  vyzkoušet nejdřív v `clown-web`
-- [ ] Ověřit na čisté databázi: `migrate` vytvoří celé schéma a
-  `orm:validate-schema` nehlásí rozdíl
-- [ ] Odstranit `schema-tool:create/drop` z Makefile, nahradit `migrate`
+  `reviews`, `api`, `webmcp`, `affiliate-shorturl`. `revisions` má jen
+  rozhraní, tabulku nemá. Vygenerováno z entit (`migrations:diff` po
+  jednom balíčku, MariaDB); každá migrace sahá jen na tabulky svého balíčku
+- [x] Předek `InitialMigration` v core: na čisté databázi založí tabulky;
+  databázi, kde už jsou **všechny** tabulky migrace (weby je mají ze svých
+  migrací, collectorboy přes schema-tool), převezme bez SQL a zapíše se jako
+  provedená; při části tabulek skončí chybou a nic nezmění. (Přeskočení přes
+  `skipIf` nestačí, `doctrine/migrations` přeskočenou migraci nezapíše.)
+- [x] `VersionComparator` v core (řazení podle časové značky bez namespace),
+  web ho nastaví v `doctrine.migrations.comparator`. Bez něj migrace na čisté
+  databázi spadnou na cizím klíči (`article` před `gallery`); platforma ho
+  ve fázi 5 nastaví sama
+- [x] Ověřeno na čisté databázi (testovací web): `migrate` vytvoří celé
+  schéma a schema-tool nehlásí rozdíl kromě vlastní tabulky
+  `doctrine_migrations`, pro kombinace jen core / blog / post+reviews+api /
+  redirect+affiliate+webmcp+blocks / vše; `migrate first` vše odstraní.
+  Filtr `schemaAssetsFilter` na `doctrine_migrations` nepoužívám: skryl by
+  tabulku i samotnému `doctrine/migrations`
+- [x] Weby: vlastní čtyři migrace (jen tabulky core) smazané, registrují
+  migrace core a comparator, `clown/core: ^0.3.2`; lokální databáze obou webů
+  převzaté (migrace core zapsaná bez SQL, staré záznamy smazané přes
+  `migrations:version --delete`, postup v README), smoke test 20/20
+- [x] `schema-tool:create` v Makefile nahrazený `migrate` (`make db`);
+  `schema-tool:drop --full-database` zůstává jako reset vývojové databáze
+- [x] CI balíčků kontroluje PHPStan a PHPCS i v `migrations/`; test v core
+  hlídá, že počáteční migrace zakládá právě tabulky entit core
 
 **Hotovo, když:** čistá databáze + `migrate` = kompletní schéma bez zásahu
 webu, v libovolné kombinaci addonů.

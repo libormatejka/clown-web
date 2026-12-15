@@ -57,7 +57,7 @@ db-drob:
 	$(CONSOLE) orm:schema-tool:drop --force --full-database
 
 db-create:
-	$(CONSOLE) orm:schema-tool:create
+	$(CONSOLE) migrations:migrate --no-interaction
 
 db-load:
 	$(CONSOLE) app:seed

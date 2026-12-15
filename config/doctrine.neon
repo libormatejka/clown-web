@@ -31,6 +31,11 @@ doctrine.orm:
 						- %appDir%/../vendor/clown/core/src/Entity
 					namespace: Clown\Core\Entity
 
+# Migrace balíčků leží v balíčcích (vendor/clown/<balíček>/migrations), web má v migrations/ jen svoje.
+# VersionComparator řadí podle časové značky bez namespace, aby migrace addonu běžely až po migracích
+# balíčků, na které odkazuje (výchozí řazení podle celého názvu třídy by je prohodilo).
 doctrine.migrations:
+	comparator: Clown\Core\Migration\VersionComparator
 	directories:
+		Clown\Core\Migrations: %appDir%/../vendor/clown/core/migrations
 		App\Migrations: %appDir%/../migrations
