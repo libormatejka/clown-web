@@ -85,7 +85,9 @@ manifestu webpacku a zapojení addonů dodává `clown/platform`, kterou web zap
 (`Platform::create($appDir)->configure(...)`). Web obsahuje jen:
 
 - konfiguraci (`config/`), včetně `clownCore.passwordAuthenticator: true` a sekce `platform:`,
-- webpack/Tailwind sestavení assetů,
+- front assety (`assets/front.js`, `assets/front/css/`). Administraci (admin JS, Tailwind, admin JS
+  zapnutých addonů) i pravidla webpacku dodává preset z `@libormatejka/clown-core-assets`;
+  `webpack.config.js` mu předá jen front entry,
 - případné override šablony a vlastní migrace.
 
 `php bin/console addons:list` vypíše nainstalované addony a jestli jsou zapnuté.
@@ -110,7 +112,9 @@ nepoužijí. Vlastní admin sekce se dělá jako addon.
    ```
 
 4. `make migrate` (založí tabulky addonu jeho migrací).
-5. `make smoke` pro kontrolu regrese.
+5. `make build`: `clown build` vygeneruje `assets/.generated/admin-addons.js` s admin JS zapnutých
+   addonů (`clown:assets:entry`) a sestaví assety. Po zapnutí nebo vypnutí addonu znovu.
+6. `make smoke` pro kontrolu regrese.
 
 Mapping entit, adresář migrací, admin presentery, položky menu i runtime hooky (např. přesměrování
 `clown/redirect`) si addon registruje sám, web je nepíše do `doctrine.neon`, `index.php` ani do
