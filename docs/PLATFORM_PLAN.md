@@ -11,7 +11,7 @@ rozšíří se do všech webů** vydáním verze a příkazem pro aktualizaci we
 (rollout, 3.11). Všechny fáze slouží tomuto cíli; měřítkem je kontrola
 „změna v `clown-core` → tag → rollout → změna je v obou webech“ ve fázi 8.
 
-## Stav k 2026-12-14
+## Stav k 2026-12-15
 
 Skutečný stav repozitářů, ověřený na disku. Rozpracovaná práce je zatím jen
 lokálně (necommitnutá), proto u ní checkbox zůstává prázdný. Fáze 1
@@ -26,7 +26,8 @@ aktualizovaná po dokončení téhož dne.
 | 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
 | 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
-| 7–9 | nezačato | |
+| 7 Skeleton | hotovo a vydáno: `clown/web-skeleton 0.1.0`, `clown/platform 0.1.2` (`boot()`, `web.neon`), `clown/core 0.3.4` (`$webTitle` v hlavičce a patičce); CI kostry zelené v obou variantách | `clown-web-skeleton` |
+| 8–9 | nezačato | |
 
 ## Pravidla
 
@@ -385,14 +386,49 @@ pro admin a admin addonů funguje jen z jejich balíčků.
 
 ## Fáze 7: `clown/web-skeleton` (3.10)
 
-- [ ] Vytvořit repozitář `clown/web-skeleton` (`type: project`)
-- [ ] `composer.json` (výběr addonů, `repositories`), `config/site.neon`,
-  `app/Bootstrap.php`
-- [ ] Front šablony a front assety (`app/templates/override/Front`, `assets/front`)
-- [ ] Žádný admin kód ani override pod `Admin/`
-- [ ] Spuštění přes `clown-dev`
-- [ ] CI: build skeletonu proti aktuálním verzím všech balíčků
-- [ ] Ověřit `composer create-project` na čistém adresáři
+Stav 2026-12-15: hotovo a vydáno: `clown/core 0.3.4`, `clown/platform
+0.1.2`, `clown/web-skeleton 0.1.0` (soukromý repozitář
+`libormatejka/clown-web-skeleton`, secret `COMPOSER_AUTH`). CI kostry z
+GitHubu: jen core i všechny addony, migrace, seed, smoke test 20/20. Ověřeno na testovacím webu z kostry (path zdroje na core 0.3.4 a
+platformu 0.1.2): jen core smoke test 20/20 a admin v headless Chromiu bez
+chyb JS; po `composer require` všech 18 addonů z GitHubu smoke test 20/20 a
+admin e2e 79/79.
+
+- [x] Repozitář `clown/web-skeleton` (`type: project`),
+  `libormatejka/clown-web-skeleton`, lokálně `~/projects/clown-web-skeleton`
+- [x] `composer.json`: jen `clown/core ^0.3.4` a `clown/platform ^0.1.2`,
+  v `repositories` všech 20 clown balíčků, takže `composer require
+  clown/<addon>` funguje bez úprav. `composer.lock` kostra nekomituje
+- [x] `config/site.neon` (název webu, admin e-mail, addony) a
+  `app/Bootstrap.php` s jediným voláním `Platform::boot()`. Výchozí
+  konfigurace všech webů je v platformě (`config/web.neon`: console,
+  nettrine, `clownCore`, mapping, session, migrace webu); `boot()` nastaví
+  Tracy, temp, RobotLoader a `appDir`/`wwwDir` podle kořene webu
+  (Configurator je jinak odvodí od `vendor/clown/platform`, stránka Balíčky
+  pak nenašla `composer.lock`)
+- [x] Front šablony a styly převzaté z `clown-web`, bez názvu webu natvrdo:
+  hlavička a patička berou `$webTitle` (nově z `TopBar`/`Footer` v core
+  0.3.4)
+- [x] Žádný admin kód ani override pod `Admin/`
+- [x] Spuštění přes `clown-dev` (`clown init`, `up`, `build`, `make migrate
+  seed smoke`); `Makefile` a smoke test odvozují adresu z názvu adresáře
+- [x] CI (`.github/workflows/ci.yml`): varianty jen core a všechny addony
+  (vč. citlivých, testovací konfigurace `.github/ci/all-addons.neon`),
+  MariaDB, migrace, seed, smoke test proti `php -S`; i jednou týdně.
+  Checkout musí být s `persist-credentials: false`, jinak hlavička s
+  `GITHUB_TOKEN` přebije token pro npm a privátní `clown-core-assets` git
+  nenajde
+- [x] `composer create-project clown/web-skeleton` z GitHubu do čistého
+  adresáře: nainstaluje kostru 0.1.0, core 0.3.4 a platformu 0.1.2,
+  `.gitkeep` a spustitelné skripty projdou, `.github` je `export-ignore`
+
+Zjištěno: `clown/front-extras` a `clown/google-auth` jsou zapnuté samy, ale
+bez konfigurace (`structuredData`, OAuth klient) se web nesestaví. Jsou to
+údaje konkrétního webu, chyba Nette je srozumitelná; README kostry je
+vyjmenovává. Možné zlepšení později: výchozí `structuredData` z `WEB.name`.
+
+Varianta B admin frontendu (bez Node ve webu) zůstává zamítnutá: kostra
+front s webpackem potřebuje.
 
 **Hotovo, když:** nový web vznikne příkazem `composer create-project`,
 spustí se přes `clown-dev` a po přihlášení funguje celá administrace.
