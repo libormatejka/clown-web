@@ -24,7 +24,8 @@ aktualizovaná po dokončení téhož dne.
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
 | 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
 | 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
-| 5–9 | nezačato | |
+| 5 Platforma | hotovo lokálně: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby převedené; čeká na vydání | `clown-platform` |
+| 6–9 | nezačato | |
 
 ## Pravidla
 
@@ -270,27 +271,55 @@ webu, v libovolné kombinaci addonů.
 
 ## Fáze 5: `clown/platform` (3.1, 3.3)
 
-- [ ] Vytvořit repozitář `clown/platform` (`type: library`)
-- [ ] **Prototyp na `clown-affiliate-shorturl`** (ověří body z kapitoly 9):
-  - [ ] `extra.clown` s `name`, `extension`, `migrations`
-  - [ ] Doctrine mapping přes `MappingHelper` v `beforeCompile()`
-  - [ ] Runtime hook (`AffiliateUrlStartup::register()`) přes `addSetup`
-  - [ ] Presenter přes tag `clown.presenterFallback`
-  - [ ] Odstranit ruční kroky z webu (`doctrine.neon`, `index.php`, stuby)
-- [ ] Třída pro určení zapnutých addonů (`installed.json`, graf z `require`,
-  opt-out ze `site.neon`), sdílená discovery a příkazem pro asset entry
-- [ ] Discovery v `Bootstrap` přes `Configurator::onCompile`
-- [ ] Extension `platform` zaregistrovaná jako první
-- [ ] Opt-out addonů a „výchozí vypnuto“ pro `api`, `webmcp`, `ai`
-- [ ] Přepis pozic menu v konfiguraci
-- [ ] Invalidace cache kontejneru: hash `installed.json` jako statický parametr
-- [ ] Přesun z webu do platformy: `RouterFactory`, obecný `SeedCommand`,
+Stav 2026-12-15: hotovo a ověřené lokálně, vydání `clown/platform 0.1.0`,
+`clown/core 0.3.3` a addonů (13 s entitami `0.2.2`; `ai`, `front-extras`,
+`google-auth`, `revisions` `0.2.1`; `cache` `0.1.1`) čeká na potvrzení. Ověřeno na
+testovacím webu (kopie `clown-web` s path repozitáři): všech 18 addonů po
+`composer require` a `migrate` bez zásahu do kódu webu, schema-tool bez
+rozdílu, e2e administrace 79/79, runtime hooky `clown/redirect` a
+`clown/affiliate-shorturl` na cestách mimo routy webu; převedený `clown-web`
+na čisté databázi smoke test 20/20.
+
+- [x] Repozitář `clown/platform` (`type: library`), lokálně; vytvoření na
+  GitHubu čeká na potvrzení
+- [x] **Prototyp na `clown-affiliate-shorturl`** (ověří body z kapitoly 9):
+  - [x] `extra.clown` s `name`, `extension`, `migrations`
+  - [x] Doctrine mapping přes `MappingHelper` v `beforeCompile()`
+    (`Clown\Core\DI\EntityMapping::register()`, core 0.3.3)
+  - [x] Runtime hook (`AffiliateUrlStartup::register()`) přes `addSetup`.
+    Nalezená chyba: hook visel na `Application::onRequest`, který Nette
+    spustí až po úspěšném routování, takže `/go/<slug>` (žádná routa ho
+    nechytí) vracelo 404 a addon nikdy nefungoval. Přesunuto na
+    `onStartup`; stejná oprava v `clown/redirect` (přesměrování ze staré
+    víceúrovňové URL)
+  - [x] Presenter přes tag `clown.presenterFallback`
+  - [x] Odstranit ruční kroky z webu (`doctrine.neon`, `index.php`, stuby)
+- [x] Třída pro určení zapnutých addonů (`InstalledAddons`: `installed.json`,
+  graf z `require`; `AddonSelection`: opt-out z `platform.addons`), sdílená
+  discovery a příkazem pro asset entry
+- [x] Discovery v `Bootstrap` přes `Configurator::onCompile`
+  (`Platform::create($appDir)->configure($configurator, [...])`)
+- [x] Extension `platform` zaregistrovaná jako první
+- [x] Opt-out addonů a „výchozí vypnuto“ pro `api`, `webMcp`, `ai`.
+  NEON 3 už `on`/`off` nepřevádí na bool, platforma bere obojí
+- [x] Přepis pozic menu v konfiguraci (`platform.admin.menuPositions`,
+  `AdminMenuRegistry::setPositions()` v core)
+- [x] Invalidace cache kontejneru: hash `installed.json` a zapnutých addonů
+  jako statický parametr; ověřeno v produkčním režimu
+- [x] Přesun z webu do platformy: `RouterFactory`, obecný `SeedCommand`,
   `AssetManifestResolver` (stránka Balíčky je od fáze 3 v core)
-- [ ] `SeedCommand`: první uživatel je `admin`
-- [ ] Konzolové příkazy `addons:list` a `clown:assets:entry`
-- [ ] `extra.clown` doplnit do všech addonů a smazat zastaralé komentáře o
-  ručním mappingu
-- [ ] Testy platformy
+- [x] `SeedCommand`: první uživatel je `admin`
+- [x] Konzolové příkazy `addons:list` a `clown:assets:entry`
+  (`clown:seed` místo `app:seed`)
+- [x] `extra.clown` doplnit do všech addonů a smazat zastaralé komentáře o
+  ručním mappingu. Názvy: camelCase názvu balíčku (`googleAuth`,
+  `frontExtras`, `webMcp`), `clown/cache` je `clownCache`, protože `cache`
+  je extension Nette
+- [x] Testy platformy (discovery, výběr addonů, čtení konfigurace,
+  kompilace kontejneru přes `Configurator` s fixture addony)
+- [x] Weby převedené (`clown-web`, `url-shortener`): `Bootstrap`, bez
+  `extensions: clownCore`, mappingu a migrací core v `doctrine.neon`, bez
+  `app/Router` a `app/Model`, `make seed` volá `clown:seed`
 
 **Hotovo, když:** po `composer require` addonu a `migrate` se objeví jeho
 admin sekce, entita i runtime hook bez zásahu do kódu webu, a vypnutý addon

@@ -24,7 +24,7 @@ migrate:
 	$(CONSOLE) migrations:migrate --no-interaction
 
 seed:
-	$(CONSOLE) app:seed
+	$(CONSOLE) clown:seed
 
 build:
 	$(CLOWN) build
@@ -60,7 +60,7 @@ db-create:
 	$(CONSOLE) migrations:migrate --no-interaction
 
 db-load:
-	$(CONSOLE) app:seed
+	$(CONSOLE) clown:seed
 
 db:
 	$(MAKE) db-drob

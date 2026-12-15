@@ -20,9 +20,6 @@ parameters:
 		css: 0.1.0
 		js: 0.1.0
 
-extensions:
-	clownCore: Clown\Core\DI\ClownCoreExtension
-
 clownCore:
 	templateOverrideDir: %appDir%/templates/override
 	mediaLibraryDir: %uploadsSettings.mediaLibraryDir%
@@ -52,9 +49,10 @@ di:
 services:
 	cache.storage: Nette\Caching\Storages\FileStorage(%tempDir%/cache)
 	cache: Nette\Caching\Cache(@cache.storage)
-	- App\Router\RouterFactory::createRouter
-	- App\Model\Service\AssetManifestResolver
-	- App\Model\Command\SeedCommand
+
+platform:
+	seed:
+		adminEmail: admin@clown-web.local
 
 includes:
 	- doctrine.neon
