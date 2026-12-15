@@ -2,6 +2,7 @@
 
 namespace App;
 
+use Clown\Platform\Platform;
 use Nette\Bootstrap\Configurator;
 use Nette\InvalidStateException;
 use Nette\Utils\FileSystem;
@@ -30,10 +31,10 @@ class Bootstrap
 			->addDirectory(__DIR__)
 			->register();
 
-		$configurator->addConfig($appDir . '/config/common.neon');
-		if (file_exists($appDir . '/config/local.neon')) {
-			$configurator->addConfig($appDir . '/config/local.neon');
-		}
+		Platform::create($appDir)->configure($configurator, [
+			$appDir . '/config/common.neon',
+			$appDir . '/config/local.neon',
+		]);
 
 		return $configurator;
 	}

@@ -5,7 +5,8 @@
 	"license": "proprietary",
 	"require": {
 		"php": ">=8.2",
-		"clown/core": "^0.3.2",
+		"clown/core": "^0.3.3",
+		"clown/platform": "^0.1",
 		"contributte/console": "^0.10",
 		"doctrine/dbal": "^4.0",
 		"doctrine/migrations": "^3.8",
@@ -42,6 +43,11 @@
 			"type": "vcs",
 			"url": "https://github.com/libormatejka/clown-core.git",
 			"name": "clown/core"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-platform.git",
+			"name": "clown/platform"
 		}
 	]
 }
