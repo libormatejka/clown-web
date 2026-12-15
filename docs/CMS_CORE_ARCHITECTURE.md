@@ -34,6 +34,93 @@ ale ne přebít: šablony pod `Admin/` core odmítne.
 implementace injektovaná do presenteru). `clown/generator` (generátor DTO)
 je site-specific nástroj, ne součást Clown CMS.
 
+## Hierarchie balíčků
+
+Šipka znamená „potřebuje“: kdo je níž, stojí na tom, co je nad ním. Závislosti
+odpovídají `require` v `composer.json` balíčků.
+
+### Vrstvy
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  WEB  (clown-web, nový web z clown/web-skeleton)                │
+│  site.neon · šablony frontu · styly · vlastní migrace           │
+└───────────────┬───────────────────────────────┬─────────────────┘
+                │ composer                      │ npm
+                ▼                               ▼
+┌───────────────────────────────┐   ┌─────────────────────────────┐
+│  clown/platform               │   │  clown-core-assets (npm)    │
+│  najde a zapojí addony,       │   │  build administrace:        │
+│  router, seed, boot()         │   │  webpack, JS, Tailwind      │
+└───────────────┬───────────────┘   └─────────────────────────────┘
+                │ zapojí ▼                ▲ přibalí admin JS
+┌───────────────────────────────────────────────────────────────┐
+│  ADDONY  (18 balíčků, každý volitelný)                        │
+└───────────────┬───────────────────────────────────────────────┘
+                ▼
+┌───────────────────────────────────────────────────────────────┐
+│  clown/core   administrace, stránky, menu, uživatelé a role,  │
+│               média, log, migrace · nezávisí na ničem         │
+└───────────────────────────────────────────────────────────────┘
+
+        vše běží v:  clown-dev  (Docker, příkazy clown)
+```
+
+Admin JS addonu (např. `clown/gallery`, `clown/ai`) je přímo v jeho balíčku a
+do buildu se dostane, jen když je addon zapnutý.
+
+### Addony podle závislostí
+
+```
+                              clown/core
+                                  │
+   ┌──────────────┬───────────────┼──────────────────┬───────────────┐
+   │              │               │                  │               │
+ INFRASTRUKTURA   │          OBSAH: ZÁKLAD        JEDNODUCHÝ OBSAH   │
+   │              │               │                  │               │
+ front-extras     │           taxonomy             redirect          │
+ google-auth      │          (štítky,              blocks            │
+ affiliate-       │           kategorie)                             │
+   shorturl       │               │                                  │
+ ai        ⚠      │      ┌────────┴─────────┐                        │
+ api       ⚠      │      ▼                  ▼                        │
+ webmcp    ⚠      │   gallery           portfolio                    │
+                  │      │                                           │
+                  │      ├──────────┬───────────┬──────────┐         │
+                  │      ▼          ▼           ▼          │         │
+                  │   articles     blog      podcast       │         │
+                  │                                        │         │
+                  └───► revisions ◄────────────────────────┼─────────┘
+                        (historie změn)                    │
+                              │                            │
+                              └──────────┬─────────────────┘
+                                         ▼
+                                  post   reviews
+                         (potřebují gallery i revisions)
+
+   cache: samostatný, nepotřebuje ani core
+```
+
+⚠ = citlivý addon (`enabledByDefault: false`): po instalaci je vypnutý, web ho
+zapíná výslovně v `site.neon`. Ostatní jsou po instalaci zapnuté samy.
+
+### Úrovně
+
+| Úroveň | Balíčky | Potřebuje |
+|---|---|---|
+| 0 | `core`, `cache` | nic |
+| 1 | `platform`, `taxonomy`, `revisions`, `redirect`, `blocks`, `front-extras`, `google-auth`, `affiliate-shorturl`, `ai`, `api`, `webmcp` | core |
+| 2 | `gallery`, `portfolio` | core, taxonomy |
+| 3 | `articles`, `blog`, `podcast` | core, taxonomy, gallery |
+| 3 | `post`, `reviews` | core, taxonomy, gallery, revisions |
+
+V tomhle pořadí se balíčky vydávají a platforma je ve stejném pořadí zapojuje
+do webu. Prakticky:
+
+- `composer require clown/blog` přinese i `taxonomy` a `gallery`.
+- Oprava v `core` se týká všech balíčků; oprava v `gallery` jen článků, blogu,
+  podcastů, příspěvků a recenzí.
+
 ## Verze a distribuce
 
 - Všechny repozitáře jsou soukromé na `github.com/libormatejka/`. PHP balíčky
