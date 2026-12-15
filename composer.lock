@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d3ccf8a4078f46dcba5e792130c83665",
+    "content-hash": "781ab4d70b5514320560a7121f6be1dd",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -64,16 +64,16 @@
         },
         {
             "name": "clown/core",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "source": {
                 "type": "git",
                 "url": "git@github.com:libormatejka/clown-core.git",
-                "reference": "ef02ecb5343f5faef11d0325e9237ecb09f32e1c"
+                "reference": "4672085817cde4a9ddf104d9658ffd8a12fb7518"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/ef02ecb5343f5faef11d0325e9237ecb09f32e1c",
-                "reference": "ef02ecb5343f5faef11d0325e9237ecb09f32e1c",
+                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/4672085817cde4a9ddf104d9658ffd8a12fb7518",
+                "reference": "4672085817cde4a9ddf104d9658ffd8a12fb7518",
                 "shasum": ""
             },
             "require": {
@@ -86,6 +86,7 @@
                 "nette/forms": "^3.2",
                 "nette/http": "^3.3",
                 "nette/security": "^3.2",
+                "nettrine/orm": "^0.10",
                 "php": ">=8.2",
                 "spomky-labs/otphp": "^11.0",
                 "tracy/tracy": "^2.9",
@@ -100,6 +101,17 @@
                 "symfony/cache": "^7.4"
             },
             "type": "library",
+            "extra": {
+                "clown": {
+                    "name": "clownCore",
+                    "extension": "Clown\\Core\\DI\\ClownCoreExtension",
+                    "migrations": {
+                        "namespace": "Clown\\Core\\Migrations",
+                        "path": "migrations"
+                    },
+                    "required": true
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Clown\\Core\\": "src",
@@ -116,10 +128,64 @@
             ],
             "description": "Clown CMS – core balíček (admin menu/route/content provider registry, šablonový override, auth extension point)",
             "support": {
-                "source": "https://github.com/libormatejka/clown-core/tree/0.3.2",
+                "source": "https://github.com/libormatejka/clown-core/tree/0.3.3",
                 "issues": "https://github.com/libormatejka/clown-core/issues"
             },
-            "time": "2026-12-15T13:18:10+00:00"
+            "time": "2026-12-15T15:12:49+00:00"
+        },
+        {
+            "name": "clown/platform",
+            "version": "0.1.0",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:libormatejka/clown-platform.git",
+                "reference": "a1aed53953c511c74629b55e0f6fe49d814ce509"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/libormatejka/clown-platform/zipball/a1aed53953c511c74629b55e0f6fe49d814ce509",
+                "reference": "a1aed53953c511c74629b55e0f6fe49d814ce509",
+                "shasum": ""
+            },
+            "require": {
+                "clown/core": "^0.3.3",
+                "doctrine/migrations": "^3.5",
+                "doctrine/orm": "^3.0",
+                "nette/application": "^3.2",
+                "nette/bootstrap": "^3.2",
+                "nette/di": "^3.2",
+                "nette/neon": "^3.4",
+                "nette/security": "^3.2",
+                "php": ">=8.2",
+                "symfony/console": "^6.4 || ^7.0 || ^8.0"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.0",
+                "phpstan/phpstan-nette": "^2.0",
+                "phpunit/phpunit": "^9.5",
+                "slevomat/coding-standard": "~8.17",
+                "squizlabs/php_codesniffer": "^4.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Clown\\Platform\\": "src"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Clown\\Platform\\Tests\\": "tests"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Clown CMS – platforma: discovery addonů, router, seed a assety pro weby postavené na clown/core",
+            "support": {
+                "source": "https://github.com/libormatejka/clown-platform/tree/0.1.0",
+                "issues": "https://github.com/libormatejka/clown-platform/issues"
+            },
+            "time": "2026-12-15T14:12:16+00:00"
         },
         {
             "name": "contributte/console",
@@ -1990,7 +2056,8 @@
                 "issues": "https://github.com/nette/neon/issues",
                 "source": "https://github.com/nette/neon/tree/v3.4.10"
             },
-            "time": "2026-10-25T22:35:03+00:00"
+            "time": "2026-10-25T22:35:03+00:00",
+            "published-time": "2026-10-25T23:02:33+00:00"
         },
         {
             "name": "nette/php-generator",
