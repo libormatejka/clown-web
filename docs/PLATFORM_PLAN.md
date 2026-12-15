@@ -26,7 +26,7 @@ aktualizovaná po dokončení téhož dne.
 | 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
 | 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
-| 7 Skeleton | hotovo lokálně, čeká na vydání: `clown/web-skeleton`, `clown/platform 0.1.2` (`boot()`, `web.neon`), `clown/core 0.3.4` (`$webTitle` v hlavičce a patičce) | `clown-web-skeleton` |
+| 7 Skeleton | hotovo a vydáno: `clown/web-skeleton 0.1.0`, `clown/platform 0.1.2` (`boot()`, `web.neon`), `clown/core 0.3.4` (`$webTitle` v hlavičce a patičce); CI kostry zelené v obou variantách | `clown-web-skeleton` |
 | 8–9 | nezačato | |
 
 ## Pravidla
@@ -386,14 +386,16 @@ pro admin a admin addonů funguje jen z jejich balíčků.
 
 ## Fáze 7: `clown/web-skeleton` (3.10)
 
-Stav 2026-12-15: hotovo lokálně, repozitář na GitHubu a vydání čekají na
-potvrzení. Ověřeno na testovacím webu z kostry (path zdroje na core 0.3.4 a
+Stav 2026-12-15: hotovo a vydáno: `clown/core 0.3.4`, `clown/platform
+0.1.2`, `clown/web-skeleton 0.1.0` (soukromý repozitář
+`libormatejka/clown-web-skeleton`, secret `COMPOSER_AUTH`). CI kostry z
+GitHubu: jen core i všechny addony, migrace, seed, smoke test 20/20. Ověřeno na testovacím webu z kostry (path zdroje na core 0.3.4 a
 platformu 0.1.2): jen core smoke test 20/20 a admin v headless Chromiu bez
 chyb JS; po `composer require` všech 18 addonů z GitHubu smoke test 20/20 a
 admin e2e 79/79.
 
-- [x] Repozitář `clown/web-skeleton` (`type: project`), lokálně
-  `~/projects/clown-web-skeleton` (GitHub repozitář zatím nezaložen)
+- [x] Repozitář `clown/web-skeleton` (`type: project`),
+  `libormatejka/clown-web-skeleton`, lokálně `~/projects/clown-web-skeleton`
 - [x] `composer.json`: jen `clown/core ^0.3.4` a `clown/platform ^0.1.2`,
   v `repositories` všech 20 clown balíčků, takže `composer require
   clown/<addon>` funguje bez úprav. `composer.lock` kostra nekomituje
@@ -413,10 +415,12 @@ admin e2e 79/79.
 - [x] CI (`.github/workflows/ci.yml`): varianty jen core a všechny addony
   (vč. citlivých, testovací konfigurace `.github/ci/all-addons.neon`),
   MariaDB, migrace, seed, smoke test proti `php -S`; i jednou týdně.
-  Poprvé poběží po založení repozitáře a vydání core 0.3.4/platformy 0.1.2
-- [x] `composer create-project` z archivu kostry: soubory, `.gitkeep` a
-  spustitelné skripty projdou, `.github` je `export-ignore`. Plná instalace
-  z GitHubu po vydání
+  Checkout musí být s `persist-credentials: false`, jinak hlavička s
+  `GITHUB_TOKEN` přebije token pro npm a privátní `clown-core-assets` git
+  nenajde
+- [x] `composer create-project clown/web-skeleton` z GitHubu do čistého
+  adresáře: nainstaluje kostru 0.1.0, core 0.3.4 a platformu 0.1.2,
+  `.gitkeep` a spustitelné skripty projdou, `.github` je `export-ignore`
 
 Zjištěno: `clown/front-extras` a `clown/google-auth` jsou zapnuté samy, ale
 bez konfigurace (`structuredData`, OAuth klient) se web nesestaví. Jsou to
