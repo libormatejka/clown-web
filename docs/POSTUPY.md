@@ -1,12 +1,57 @@
 # Clown CMS: postupy
 
-Tři nejčastější práce: nový web, nový addon a vydání změny balíčku do všech
-webů. Jak jsou části poskládané, popisuje
-[`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md).
+Postupy krok za krokem: instalace systému, nový web, nový addon, vydání změny
+a její rozšíření do webů, lokální vývoj balíčku. Jak jsou části poskládané,
+popisuje [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md).
 
-Předpoklady: [`clown-dev`](https://github.com/libormatejka/clown-dev) s wrapperem
-`clown` (v `PATH`, nebo `~/projects/clown-dev/bin/clown`), přihlášený `gh` s
-přístupem k soukromým repozitářům `libormatejka/clown-*`.
+Příkaz `clown` je wrapper z `clown-dev` (v `PATH`, nebo
+`~/projects/clown-dev/bin/clown`).
+
+## Instalace systému na nový stroj
+
+1. Potřeba: Docker s pluginem compose v2, bash 4.4+ (Linux, WSL2, macOS s
+   novějším bashem), git, Python 3 (smoke testy) a GitHub CLI `gh`
+   přihlášené účtem s přístupem k soukromým repozitářům `libormatejka/clown-*`
+   (`gh auth login`).
+2. Sdílené prostředí:
+
+   ```bash
+   git clone git@github.com:libormatejka/clown-dev.git ~/projects/clown-dev
+   ln -s ~/projects/clown-dev/bin/clown ~/.local/bin/clown
+   cp ~/projects/clown-dev/.env.example ~/projects/clown-dev/.env
+   ```
+
+   Když port 80 drží jiný server, v `.env` nastavte `CLOWN_HTTP_PORT=8088`
+   (adresy pak jsou `http://<web>.localhost:8088`).
+3. Token pro composer a npm (platí pro aktuální shell; nikam se neukládá):
+
+   ```bash
+   export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"$(gh auth token)\"}}"
+   ```
+
+   `clown update` a `clown rollout` si token z `gh` vezmou samy.
+4. Referenční web (nebo jiný existující web):
+
+   ```bash
+   git clone git@github.com:libormatejka/clown-web.git ~/projects/clown-web
+   cd ~/projects/clown-web
+   clown init        # databáze a config/local.neon
+   clown up          # sdílený stack (proxy, MariaDB, phpMyAdmin) a kontejner webu
+   clown build       # composer install, admin JS addonů, npm install, webpack
+   make migrate
+   make seed         # vypíše heslo admina
+   make smoke EMAIL=admin@clown-web.local PASSWORD=<heslo>
+   ```
+
+   Web: `http://clown-web.localhost`, administrace `/admin/`, phpMyAdmin
+   `http://phpmyadmin.localhost` (uživatel `root`). První `clown up` sestavuje
+   PHP image, trvá několik minut.
+5. Seznam webů pro `clown rollout`: `cp ~/projects/clown-dev/sites.example
+   ~/projects/clown-dev/sites` a na každý řádek `cesta [e-mail heslo]`
+   (admin pro smoke test). Soubor je mimo git.
+6. Balíčky stačí klonovat, až na nich budete pracovat
+   (`gh repo clone libormatejka/clown-<balíček> ~/projects/clown-<balíček>`);
+   weby je berou z GitHubu přes composer.
 
 ## Nový web
 
@@ -38,7 +83,17 @@ přístupem k soukromým repozitářům `libormatejka/clown-*`.
 4. Addony: `clown exec php composer require clown/<addon>`, nastavení do
    `config/site.neon` (tajné hodnoty do `config/local.neon`), `make migrate`,
    `clown build`. Které addony chtějí povinné nastavení, je v README kostry a
-   vzor v `.github/ci/all-addons.neon` kostry.
+   vzor v `.github/ci/all-addons.neon` kostry. Citlivé addony (`api`, `webMcp`,
+   `ai`) se zapínají a ostatní vypínají v `config/site.neon`:
+
+   ```neon
+   platform:
+   	addons:
+   		api: on
+   		blog: off      # tabulky a data zůstanou
+   ```
+
+   Po zapnutí nebo vypnutí addonu znovu `clown build`.
 5. Commit včetně `composer.lock` a `package-lock.json`, repozitář na GitHubu.
 6. Web přidat do seznamu `~/projects/clown-dev/sites` (řádek
    `~/projects/muj-web <admin e-mail> <heslo>`), aby ho zahrnul `clown rollout`.
@@ -125,3 +180,39 @@ Vzorem je malý addon s entitou, např. `clown-blocks`.
    Jeden web: `clown update` v jeho adresáři.
 5. V každém webu commit `composer.lock` (a případně `package-lock.json`),
    PR a merge.
+
+## Lokální vývoj balíčku
+
+Web bere balíčky z GitHubu podle tagů. Neotagovanou změnu balíčku vyzkoušíte
+takto:
+
+1. Testy balíčku v PHP image z clown-dev (závislosti z GitHubu podle
+   `require`):
+
+   ```bash
+   cd ~/projects/clown-<balíček>
+   docker run --rm -u "$(id -u):$(id -g)" -e COMPOSER_AUTH -v "$PWD:/app" -w /app clown-php:8.2 sh -c '
+   	composer update --no-interaction --no-progress &&
+   	vendor/bin/phpunit &&
+   	vendor/bin/phpstan analyse --level 7 --memory-limit=1G src tests &&
+   	vendor/bin/phpcs --standard=qa/phpcs/ruleset.xml --extensions=php --encoding=utf-8 --tab-width=4 src tests'
+   ```
+
+   (`phpstan` přidejte `migrations`, pokud je balíček má.) Stejné kontroly
+   pouští CI v GitHubu.
+2. Na webu: vytvořte testovací web z kostry (postup Nový web), zkopírujte
+   pracovní stav balíčku do `packages/clown-<balíček>` v jeho adresáři
+   (kontejner vidí jen adresář webu) a v `composer.json` testovacího webu dejte
+   na začátek `repositories`:
+
+   ```json
+   {"type": "path", "url": "packages/clown-<balíček>",
+    "options": {"symlink": false, "versions": {"clown/<balíček>": "0.3.6"}}}
+   ```
+
+   `versions` je verze, kterou balíček dostane po vydání. Pak
+   `clown exec php composer update clown/<balíček>`, `make migrate`,
+   `clown build`, smoke test a administrace v prohlížeči. Testovací web
+   necommitujte, slouží jen k ověření.
+3. Teprve potom PR, CI, merge a tag (postup Vydání změny balíčku).
+
