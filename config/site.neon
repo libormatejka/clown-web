@@ -1,0 +1,13 @@
+# Konfigurace clown-webu. Výchozí hodnoty pro všechny weby dodává clown/platform
+# (vendor/clown/platform/config/web.neon), tady se přepisuje jen to, co je jiné.
+# Přístup k databázi patří do config/local.neon (zapíše ho `clown init`, není v gitu).
+
+parameters:
+	WEB:
+		name: 'Clown Web'
+		description: 'Minimální web postavený jen na jádru Clown CMS (clown/core).'
+
+platform:
+	seed:
+		# Admin účet, který založí `bin/console clown:seed` (heslo vypíše)
+		adminEmail: admin@clown-web.local

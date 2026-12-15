@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """
-Smoke test clown-webu (core-only): veřejné stránky, přihlášení do administrace a načtení admin stránek.
+Smoke test webu na Clown CMS: veřejné stránky, přihlášení do administrace a načtení admin stránek.
 
 Použití: python3 tools/smoke-test.py <email> <heslo> [base-url]
+
+Výchozí adresa je http://<název adresáře webu>.localhost (tak web vystaví clown-dev).
+Stránky /o-nas/ a /o-projektu/ vytvoří `bin/console clown:seed`.
 
 Nette při chybě v šabloně často vrací HTTP 200 se zkrácenou odpovědí a Tracy obrazovkou,
 proto se kromě stavového kódu kontroluje i obsah odpovědi.
 """
 import http.cookiejar
+import os
 import re
 import sys
 import urllib.error
@@ -15,7 +19,7 @@ import urllib.parse
 import urllib.request
 
 email, password = sys.argv[1], sys.argv[2]
-base = sys.argv[3] if len(sys.argv) > 3 else 'http://clown-web.localhost'
+base = sys.argv[3] if len(sys.argv) > 3 else 'http://%s.localhost' % os.path.basename(os.getcwd())
 
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 failures = []
@@ -54,7 +58,7 @@ def check(path, expected_status=200, expected_text=None, expect_layout=False):
     return url, html
 
 
-check('/', 200, 'Clown Web')
+check('/', 200, 'Clown Web', expect_layout=True)
 check('/o-nas/', 200, 'O nás')
 check('/o-projektu/', 200, 'O projektu')
 check('/neexistuje/', 404)

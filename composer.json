@@ -1,33 +1,12 @@
 {
 	"name": "libormatejka/clown-web",
-	"description": "Minimální ukázkový web postavený jen na clown/core (core-only větev)",
+	"description": "Referenční web postavený jen na clown/core (z clown/web-skeleton)",
 	"type": "project",
 	"license": "proprietary",
 	"require": {
 		"php": ">=8.2",
-		"clown/core": "^0.3.3",
-		"clown/platform": "^0.1",
-		"contributte/console": "^0.10",
-		"doctrine/dbal": "^4.0",
-		"doctrine/migrations": "^3.8",
-		"doctrine/orm": "^3.0",
-		"latte/latte": "^3.1",
-		"nette/application": "^3.2",
-		"nette/bootstrap": "^3.2",
-		"nette/caching": "^3.4",
-		"nette/di": "^3.2",
-		"nette/forms": "^3.2",
-		"nette/http": "^3.3",
-		"nette/robot-loader": "^4.0",
-		"nette/security": "^3.2",
-		"nette/utils": "^4.0",
-		"nettrine/cache": "^0.3.0",
-		"nettrine/dbal": "^0.10",
-		"nettrine/migrations": "^0.10",
-		"nettrine/orm": "^0.10",
-		"symfony/console": "^6.4",
-		"tracy/tracy": "^2.9",
-		"ublaboo/datagrid": "^7.0"
+		"clown/core": "^0.3.4",
+		"clown/platform": "^0.1.2"
 	},
 	"autoload": {
 		"psr-4": {
@@ -36,9 +15,45 @@
 	},
 	"minimum-stability": "stable",
 	"config": {
-		"allow-plugins": {}
+		"allow-plugins": {},
+		"sort-packages": true
 	},
 	"repositories": [
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-affiliate-shorturl.git",
+			"name": "clown/affiliate-shorturl"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-ai.git",
+			"name": "clown/ai"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-api.git",
+			"name": "clown/api"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-articles.git",
+			"name": "clown/articles"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-blocks.git",
+			"name": "clown/blocks"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-blog.git",
+			"name": "clown/blog"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-cache.git",
+			"name": "clown/cache"
+		},
 		{
 			"type": "vcs",
 			"url": "https://github.com/libormatejka/clown-core.git",
@@ -46,8 +61,63 @@
 		},
 		{
 			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-front-extras.git",
+			"name": "clown/front-extras"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-gallery.git",
+			"name": "clown/gallery"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-google-auth.git",
+			"name": "clown/google-auth"
+		},
+		{
+			"type": "vcs",
 			"url": "https://github.com/libormatejka/clown-platform.git",
 			"name": "clown/platform"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-podcast.git",
+			"name": "clown/podcast"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-portfolio.git",
+			"name": "clown/portfolio"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-post.git",
+			"name": "clown/post"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-redirect.git",
+			"name": "clown/redirect"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-reviews.git",
+			"name": "clown/reviews"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-revisions.git",
+			"name": "clown/revisions"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-taxonomy.git",
+			"name": "clown/taxonomy"
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/libormatejka/clown-webmcp.git",
+			"name": "clown/webmcp"
 		}
 	]
 }

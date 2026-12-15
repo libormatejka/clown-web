@@ -4,10 +4,11 @@ CLOWN ?= clown
 PHP = $(CLOWN) exec php
 CONSOLE = $(PHP) php bin/console
 
-# Adresa webu pro smoke test; při jiném portu proxy než 80: make smoke URL=http://clown-web.localhost:8088
-URL ?= http://clown-web.localhost
+# Adresa webu pro smoke test: clown-dev ho vystaví na <název adresáře>.localhost.
+# Při jiném portu proxy než 80: make smoke URL=http://muj-web.localhost:8088
+URL ?= http://$(notdir $(CURDIR)).localhost
 
-.PHONY: up down install migrate seed build smoke fix-perms exec\:php exec\:node init db-drob db-create db-load db clean-all clean-temp clean-log clean-tempMedia
+.PHONY: up down install migrate seed build smoke fix-perms exec\:php exec\:node init db-drop db-create db-load db clean-all clean-temp clean-log clean-tempMedia
 
 up:
 	$(CLOWN) up
@@ -53,7 +54,7 @@ init:
 	$(MAKE) db
 
 #DB
-db-drob:
+db-drop:
 	$(CONSOLE) orm:schema-tool:drop --force --full-database
 
 db-create:
@@ -63,7 +64,7 @@ db-load:
 	$(CONSOLE) clown:seed
 
 db:
-	$(MAKE) db-drob
+	$(MAKE) db-drop
 	$(MAKE) db-create
 	$(MAKE) db-load
 

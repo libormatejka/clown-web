@@ -27,7 +27,8 @@ aktualizovaná po dokončení téhož dne.
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
 | 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
 | 7 Skeleton | hotovo a vydáno: `clown/web-skeleton 0.1.0`, `clown/platform 0.1.2` (`boot()`, `web.neon`), `clown/core 0.3.4` (`$webTitle` v hlavičce a patičce); CI kostry zelené v obou variantách | `clown-web-skeleton` |
-| 8–9 | nezačato | |
+| 8 Rollout | rozpracováno: `clown-web` postavený ze skeletonu | |
+| 9 | nezačato | |
 
 ## Pravidla
 
@@ -435,9 +436,16 @@ spustí se přes `clown-dev` a po přihlášení funguje celá administrace.
 
 ## Fáze 8: Znovu postavit weby a rollout (3.11)
 
+Stav 2026-12-15: `clown-web` postavený ze skeletonu. Od kostry se liší jen
+názvem a adminem v `config/site.neon`, úvodní stránkou (hero referenčního
+webu), popisem v `composer.json`/`package.json`, kontrolou názvu ve smoke
+testu, README a `docs/`. `common.neon` a `doctrine.neon` jsou pryč,
+`Bootstrap` volá `Platform::boot()`. Lokální databáze beze změny (žádná
+nová migrace), smoke test 20/20, admin v headless Chromiu bez chyb JS.
+
 - [ ] Z `clown-web` a `url-shortener` vytáhnout unikátní věci: front šablony
-  a styly, branding z `common.neon`
-- [ ] Postavit `clown-web` ze skeletonu
+  a styly, branding z `common.neon` (`clown-web` hotovo)
+- [x] Postavit `clown-web` ze skeletonu
 - [ ] Postavit `url-shortener` ze skeletonu s addonem `clown/affiliate-shorturl`
 - [ ] Smoke test (`tools/smoke-test.py`) pro oba weby
 - [ ] Ověřit, že oba weby běží současně a admin je v obou stejný
