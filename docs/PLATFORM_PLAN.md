@@ -13,6 +13,8 @@ rozšíří se do všech webů** vydáním verze a příkazem pro aktualizaci we
 
 ## Stav k 2026-12-15
 
+**Všechny fáze 0–9 jsou hotové a kritéria úspěchu splněná (2026-12-15).**
+
 Skutečný stav repozitářů, ověřený na disku. Rozpracovaná práce je zatím jen
 lokálně (necommitnutá), proto u ní checkbox zůstává prázdný. Fáze 1
 aktualizovaná po dokončení téhož dne.
@@ -27,8 +29,8 @@ aktualizovaná po dokončení téhož dne.
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
 | 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
 | 7 Skeleton | hotovo a vydáno: `clown/web-skeleton 0.1.0`, `clown/platform 0.1.2` (`boot()`, `web.neon`), `clown/core 0.3.4` (`$webTitle` v hlavičce a patičce); CI kostry zelené v obou variantách | `clown-web-skeleton` |
-| 8 Rollout | `clown-web` ze skeletonu (vydáno), `url-shortener` se nepřevádí; `clown update`/`clown rollout` a ověření cyklu: viz fáze 8 | `clown-dev` |
-| 9 Dokumentace | `CMS_CORE_ARCHITECTURE.md` přepsaný na stav s platformou, nový `POSTUPY.md`, analýza označená jako implementovaná | `clown-web/docs` |
+| 8 Rollout | hotovo: `clown-web` ze skeletonu, `clown update`/`clown rollout` (`clown-dev` PR #2), cyklus ověřený vydáním `clown/core 0.3.5`; staré repozitáře archivované | `clown-dev` |
+| 9 Dokumentace | hotovo: `CMS_CORE_ARCHITECTURE.md` přepsaný na stav s platformou, nový `POSTUPY.md`, analýza označená jako implementovaná | `clown-web/docs` |
 
 ## Pravidla
 
@@ -130,11 +132,9 @@ které teď dodává core. Je to zároveň první ostrý rollout nekompatibilní
   zůstává ve fázi 6
 - [x] V `clown-web` a `url-shortener` nahradit `dev-main` a `#master` verzemi
   (`clown/core: ^0.1`, `clown-core-assets#semver:^0.1.0`), smoke testy prošly
-- [ ] Šablonu `ci.yml` v `clown-core` srovnat s addony (komentář o verzích);
-  stačí s příští změnou core
-- [ ] `clown build` neumí `npm install` soukromých `github:` závislostí
-  (node kontejner nemá SSH klíč ani token); řešit v `clown-dev`, nejpozději
-  s rolloutem (3.11) nebo sloučením admin JS do addonů (fáze 6)
+- [x] Šablona `ci.yml` v `clown-core` je shodná s addony (ověřeno 2026-12-15)
+- [x] `clown build` umí `npm install` soukromých `github:` závislostí (token
+  přes `GIT_CONFIG_*`, `clown-dev` PR #1, fáze 6)
 
 **Hotovo, když:** žádný web neodkazuje na `dev-main` ani `#master` a změna v
 `main` balíčku se projeví až po vydání tagu.
@@ -466,11 +466,19 @@ pro ověření rolloutu je testovací web z kostry se všemi 18 addony
   rollout`: každý web v samostatném procesu, souhrn, kód 1 při chybě.
   Ověřeno: oba weby OK, změna verze se ukáže (`clown/platform 0.1.1 ->
   0.1.2`), špatné heslo skončí `FAIL … v kroku: smoke test`
-- [ ] **Ověřit celý cyklus:** změna v `clown-core` → tag → `clown rollout` →
-  změna je v obou webech a smoke testy projdou
-- [ ] Archivovat staré repozitáře (**po výslovném potvrzení**)
+- [x] **Ověřit celý cyklus:** `clown/core 0.3.5` (dashboard ukazuje verzi
+  Clown CMS) → tag → `clown rollout`: `clown-web` i `skeltest`
+  `clown/core 0.3.4 -> 0.3.5`, smoke testy prošly, oba dashboardy ukazují
+  „Clown CMS 0.3.5“ (2026-12-15)
+- [x] Archivované repozitáře (potvrzeno 2026-12-15): `clown-gallery-assets`,
+  `clown-ai-assets` (admin JS je v balíčcích), `clown-log` (log je v core),
+  `url-shortener` (web se nepřevádí)
 
-**Hotovo, když:** oba weby běží ze skeletonu, jedna změna v balíčku se do obou
+Nález: v CI kostry (varianta se všemi addony) vestavěný PHP server občas
+spadl při prvním požadavku, který kompiluje DI kontejner. CI teď web před
+smoke testem zahřeje a spadlý server spustí znovu.
+
+**Hotovo, když:** weby běží ze skeletonu, jedna změna v balíčku se do všech
 dostane jedním `clown rollout` a platí kritéria úspěchu z kapitoly 0 analýzy.
 
 ## Fáze 9: Dokumentace a úklid
@@ -485,12 +493,12 @@ dostane jedním `clown rollout` a platí kritéria úspěchu z kapitoly 0 analý
 
 ## Kritéria úspěchu (z kapitoly 0 analýzy)
 
-- [ ] Změna administrace se dělá na jednom místě a do webů se dostane
+- [x] Změna administrace se dělá na jednom místě a do webů se dostane
   aktualizací balíčku
-- [ ] Vydaná změna balíčku se do všech webů dostane jedním příkazem
+- [x] Vydaná změna balíčku se do všech webů dostane jedním příkazem
   (`clown rollout`)
-- [ ] Změna Dockeru se dělá na jednom místě (`clown-dev`)
-- [ ] Nový web vznikne z tenkého základu a nekopíruje administraci, Docker ani build
-- [ ] Web nemůže administraci přebít, jen ji nastavit
-- [ ] Weby běží vedle sebe na jednom vývojovém stroji
-- [ ] Do administrace lze pustit další uživatele díky rolím
+- [x] Změna Dockeru se dělá na jednom místě (`clown-dev`)
+- [x] Nový web vznikne z tenkého základu a nekopíruje administraci, Docker ani build
+- [x] Web nemůže administraci přebít, jen ji nastavit
+- [x] Weby běží vedle sebe na jednom vývojovém stroji
+- [x] Do administrace lze pustit další uživatele díky rolím

@@ -64,16 +64,16 @@
         },
         {
             "name": "clown/core",
-            "version": "0.3.4",
+            "version": "0.3.5",
             "source": {
                 "type": "git",
                 "url": "git@github.com:libormatejka/clown-core.git",
-                "reference": "675dc2e54823b7bf657eac29d9eb9ee09926eb07"
+                "reference": "56be2f2c26bff521598ea75f2cc1dce1f31dab44"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/675dc2e54823b7bf657eac29d9eb9ee09926eb07",
-                "reference": "675dc2e54823b7bf657eac29d9eb9ee09926eb07",
+                "url": "https://api.github.com/repos/libormatejka/clown-core/zipball/56be2f2c26bff521598ea75f2cc1dce1f31dab44",
+                "reference": "56be2f2c26bff521598ea75f2cc1dce1f31dab44",
                 "shasum": ""
             },
             "require": {
@@ -128,10 +128,10 @@
             ],
             "description": "Clown CMS – core balíček (admin menu/route/content provider registry, šablonový override, auth extension point)",
             "support": {
-                "source": "https://github.com/libormatejka/clown-core/tree/0.3.4",
+                "source": "https://github.com/libormatejka/clown-core/tree/0.3.5",
                 "issues": "https://github.com/libormatejka/clown-core/issues"
             },
-            "time": "2026-12-15T16:20:09+00:00"
+            "time": "2026-12-15T18:11:22+00:00"
         },
         {
             "name": "clown/platform",
