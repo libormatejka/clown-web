@@ -1,0 +1,7 @@
+# Vzor pro config/local.neon, pokud web neběží přes clown-dev (`clown init` ho zapíše sám).
+parameters:
+	doctrine:
+		host: 127.0.0.1
+		user: web
+		password: ''
+		dbname: web
