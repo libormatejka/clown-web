@@ -22,7 +22,7 @@ aktualizovaná po dokončení téhož dne.
 | 0 Rozhodnutí | hotovo | |
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
-| 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; zbývá převod addonů na `^0.3` | `clown-core` |
+| 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
 | 4–9 | nezačato | |
 
 ## Pravidla
@@ -159,20 +159,44 @@ fázi 2 viz poznámka tam.
   (`clown-web`, `url-shortener`); ověřeno smoke testem s core z větve
 - [x] Rebase na nový `main`, PR, zelené CI, merge, vydat `clown/core 0.2.0`
 - [x] Weby na `clown/core: ^0.2`, smoke test, PR, merge
-- [ ] Addony: při přechodu na novou verzi core (`^0.3`) přihlásit admin
-  presentery tagem `clown.presenterFallback` (forwarding stuby webu
-  v `App\Module\Admin` core od 0.2 nepoužije), doplnit povinnou roli do
-  `AdminMenuItem` (třetí parametr, `Role::Editor` / `Role::Admin`)
-  a v `clown-google-auth` vyrábět identitu přes `IdentityFactory`. Dnes žádný
-  web addon nemá, proto to nespěchá; nejpozději s fází 5
+- [x] Addony na `clown/core ^0.3`, vydáno jako `0.2.0` v 17 addonech
+  (2026-12-15):
+  - [x] Admin presentery přes tag `clown.presenterFallback` v extension addonu
+    (forwarding stuby webu v `App\Module\Admin` core od 0.2 nepoužije);
+    `clown-ai` bere místo syrové cesty `MediaLibraryPath`, takže web už
+    nemusí jeho presenter registrovat ručně
+  - [x] Povinná role v `AdminMenuItem`: obsahové addony (`taxonomy`,
+    `blocks`, `gallery`, `portfolio`, `articles`, `blog`, `podcast`, `post`,
+    `reviews`) `Role::Editor`; `redirect`, `affiliate-shorturl` a `api`
+    `Role::Admin`. `Admin:Ai` nemá položku menu, takže je podle 3.5 jen pro
+    admina (citlivý addon); editor dostane na AI pomocníka 403
+  - [x] `clown-google-auth` vyrábí identitu přes `IdentityFactory` (s rolí)
+  - [x] `clown-taxonomy`: odkazy `tag:`/`category:` malými písmeny přepsány
+    na `Tag:`/`Category:` (fallbacky core rozlišují velikost písmen, mapování
+    webu dřív ne)
+  - [x] Všechny addony vyžadují `clown/core: ^0.3`, závislé addony
+    `clown/taxonomy`, `gallery`, `revisions` `^0.2`; vydání jako `0.2.0`
+    (změna požadavku na core je nekompatibilní). `clown-cache` na core
+    nezávisí a zůstává `0.1.0`
+  - [x] Ověřeno na testovacím webu se 14 addony (kopie `clown-web`
+    ve scratchpadu, core 0.3.1): menu, 403 pro editora u `redirect`,
+    `affiliate-shorturl`, `api` a `ai`, výpisy a formuláře všech sekcí,
+    uložení kategorie, štítku a bloku editorem (79 kontrol)
+  - [x] PR, zelené CI, merge a tag `0.2.0` ve 3 vlnách podle závislostí:
+    `taxonomy`, `revisions`, `front-extras`, `redirect`, `blocks`, `api`,
+    `webmcp`, `ai`, `google-auth`, `affiliate-shorturl`; potom `gallery`,
+    `portfolio`; nakonec `articles`, `blog`, `podcast`, `post`, `reviews`.
+    Testovací web pak prošel stejnými kontrolami i s vydanými verzemi
+    z GitHubu
+  - Pozn.: CI na GitHubu se zastavilo na rozpočtu Actions $0 (vyčerpané
+    zahrnuté minuty, většinu spotřebuje hodinový workflow v
+    `agent-eshop-availability`); rozpočet je navýšený
 - [x] Autorizace (`clown-core`, 3.5), vydáno jako `clown/core 0.3.0`:
   - [x] Role na entitě `User`; sloupec má v databázi výchozí `admin`, aby
     stávající uživatelé o práva nepřišli, nový uživatel z kódu je `editor`
   - [x] Jedna společná továrna na identitu (`IdentityFactory`) v core:
     `PasswordAuthenticator`, `TwoFactorPresenter`, `UserPresenter`.
-    `GoogleOAuthLoginProvider` je v addonu, viz úkol pro addony výše; jeho
-    identitu bez role mezitím opraví `IdentityRefresher` hned při prvním
-    admin požadavku
+    `GoogleOAuthLoginProvider` je v addonu, viz úkol pro addony výše
   - [x] Role a stav účtu se při každém admin požadavku srovnají s databází
     (`IdentityRefresher`): změna role platí hned, deaktivovaný se odhlásí
   - [x] Autorizátor nad `Nette\Security\Permission` (`AdminAuthorizator`);
