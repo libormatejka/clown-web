@@ -23,7 +23,7 @@ aktualizovaná po dokončení téhož dne.
 | 1 `clown-dev` | hotovo a ověřené (smoke test, oba weby běží současně, `*.localhost` v prohlížeči) | `libormatejka/clown-dev` |
 | 2 Verze a CI | hotovo: 19 PHP a 4 npm balíčky ve verzi `0.1.0`, CI zelené, weby na verzích | |
 | 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
-| 4 Migrace | hotovo lokálně: migrace v core a 13 addonech, `InitialMigration` převezme existující databázi, weby převzaté; čeká vydání core 0.3.2 a addonů 0.2.1 | větve `feature/migrations` |
+| 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
 | 5–9 | nezačato | |
 
 ## Pravidla
@@ -227,9 +227,10 @@ Poznámka k pořadí: migrace jádra se generují až po přidání role na `Use
 (fáze 3), aby počáteční migrace obsahovala sloupec. Do vzniku prvního
 produkčního webu lze počáteční migrace přegenerovat.
 
-Stav 2026-12-15: hotovo lokálně (větve `feature/migrations` v `clown-core`
-a 13 addonech, `feature/core-migrations` ve webech); čeká push, PR, merge
-a vydání `clown/core 0.3.2` a addonů `0.2.1` **po potvrzení**.
+Stav 2026-12-15: hotovo a vydáno: `clown/core 0.3.2`, 13 addonů `0.2.1`,
+oba weby na `^0.3.2`. S vydanými verzemi z GitHubu znovu ověřeno: čistá
+databáze + `migrate` pro všech 5 kombinací bez rozdílu ve schématu
+a e2e administrace se všemi addony.
 
 - [x] Počáteční migrace `clown-core` z osmi tabulek (`log`, `log_type`,
   `login_attempt`, `media_library`, `menu`, `menu_item`, `page`, `user`),
