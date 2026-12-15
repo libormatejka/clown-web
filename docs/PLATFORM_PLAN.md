@@ -25,7 +25,7 @@ aktualizovaná po dokončení téhož dne.
 | 3 Core | core hotové: `clown/core 0.3.1` (zamčení adminu, dashboard, Log a Balíčky v core, autorizace admin/editor, úprava vlastního profilu), oba weby na `^0.3`; 17 addonů na `^0.3` vydaných jako `0.2.0`; fáze 3 hotová | `clown-core` |
 | 4 Migrace | hotovo: `clown/core 0.3.2` a 13 addonů `0.2.1` s počátečními migracemi, `InitialMigration` převezme existující databázi, weby na migracích z core | |
 | 5 Platforma | hotovo a vydáno: `clown/platform 0.1.0`, `clown/core 0.3.3`, nové patch verze všech 18 addonů, oba weby na platformě | `clown-platform` |
-| 6 Admin frontend | hotovo lokálně: preset v `clown-core-assets`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`; čeká na vydání | `clown-core-assets` |
+| 6 Admin frontend | hotovo a vydáno: preset v `clown-core-assets 0.1.1`, admin JS addonů v balíčcích, `clown build` s `clown:assets:entry`, oba weby bez vlastního admin JS | `clown-core-assets` |
 | 7–9 | nezačato | |
 
 ## Pravidla
@@ -329,9 +329,10 @@ se nezaregistruje.
 
 ## Fáze 6: Admin frontend (3.6)
 
-Stav 2026-12-15: hotovo a ověřené lokálně, vydání čeká na potvrzení
-(`clown-core-assets 0.1.1`, `clown/gallery 0.2.3`, `clown/ai 0.2.2`,
-`clown/platform 0.1.1`, `clown-dev`, weby). Ověřeno na testovacím webu se
+Stav 2026-12-15: hotovo a vydáno: `clown-core-assets 0.1.1`,
+`clown/gallery 0.2.3`, `clown/ai 0.2.2`, `clown/platform 0.1.1`, `clown-dev`
+(PR #1), oba weby na presetu (smoke test 20/20, v prohlížeči bez chyb JS).
+Ověřeno na testovacím webu se
 všemi addony: build přes `clown build`, admin e2e 79/79, headless Chromium
 na stránkách s TinyMCE, AI a galerií bez chyb JS (editory, AI tlačítka i
 mřížka galerie se vykreslí).
