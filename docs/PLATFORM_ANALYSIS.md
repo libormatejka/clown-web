@@ -1,15 +1,19 @@
 # Analýza: sestavování webů z balíčků Clown přes `clown/platform`
 
-> **Stav: návrh (analýza), implementace začala.** Část cílového stavu
-> existuje lokálně a necommitnutá (`clown-dev`, CI addonů, zamčení adminu
-> v `clown-core`). Přesný stav po úkolech je v
-> [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) (Stav k 2026-12-14). Kapitola 1
-> popisuje stav repozitářů na GitHubu (`main`).
+> **Stav: implementováno (2026-12).** Cílový stav z kapitoly 3 je hotový a
+> vydaný; odchylky a nálezy z implementace jsou v
+> [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) u jednotlivých fází. Popis
+> současného stavu je v [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md),
+> postupy v [`POSTUPY.md`](POSTUPY.md). Odchylky od návrhu: `url-shortener`
+> se na kostru nepřevádí (rozhodnutí 2026-12-15), admin frontend zůstal ve
+> variantě A (build ve webu), front webu se dál sestavuje webpackem.
+> Kapitoly 0–2 a 10 popisují stav **před** implementací a nechávají se jako
+> záznam rozhodování.
 > Dokument popisuje, jak sestavovat více webů (`clown-web`, `url-shortener`, …)
 > nad sdílenou vrstvou, aby se v každém webu řešil **jen frontend** a
-> administrace, Docker a build zůstaly na jednom místě. Navazuje na
-> [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md), který popisuje stav
-> dnes. Postup implementace je v [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md).
+> administrace, Docker a build zůstaly na jednom místě. Navazoval na
+> [`CMS_CORE_ARCHITECTURE.md`](CMS_CORE_ARCHITECTURE.md) ve stavu před
+> platformou. Postup implementace je v [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md).
 >
 > Revize: dokument byl pětkrát zkontrolován proti kódu a opraven (viz
 > kapitola 10, poslední revize 2026-12-14). Tvrzení o současném stavu jsou

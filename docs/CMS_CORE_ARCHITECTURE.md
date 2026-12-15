@@ -1,103 +1,149 @@
-> **Kopie pro samostatnou práci v `clown-web`.** Tenhle dokument primárně
-> žije v `collectorboy/docs/CMS_CORE_ARCHITECTURE.md` (tam, kde celá
-> extrakce Clown CMS probíhala) a je sem zkopírovaný, aby relace pracující
-> jen v tomhle repozitáři měla kompletní kontext bez nutnosti mít otevřený
-> `collectorboy`. Při změně architektury aktualizovat primárně v
-> `collectorboy` a sem dotáhnout kopii (žádný automatický sync mezi
-> soubory neexistuje). Plný den-po-dni historický log celé extrakce je
-> jen v `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md`.
+> **Primární verze dokumentu.** Do zavedení platformy (`clown/platform`,
+> prosinec 2026) žil dokument v `collectorboy/docs/CMS_CORE_ARCHITECTURE.md`,
+> kde extrakce Clown CMS probíhala. Tamní kopie popisuje stav před platformou
+> (ruční `extensions:`, mapping v `doctrine.neon`, forwarding stuby, admin JS
+> ve webu) a dál se neaktualizuje. Den po dni historie extrakce je v
+> `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md`, návrh platformy v
+> [`PLATFORM_ANALYSIS.md`](PLATFORM_ANALYSIS.md) a postup jejího zavádění v
+> [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md). Postupy krok za krokem jsou v
+> [`POSTUPY.md`](POSTUPY.md).
 
-# Clown CMS — architektura a návod na stavbu nového webu
-
-**Živý referenční web je tenhle repozitář, `clown-web`**
-(`github.com/libormatejka/clown-web`) — minimální, ale plně funkční
-sestavení všech 19 balíčků. `README.md` v rootu je návod "jak spustit a
-rozšiřovat tenhle konkrétní web"; tenhle dokument je návod "jak postavit
-*libovolný* nový web na stejném základu" (nebo jak dál rozšiřovat tenhle).
+# Clown CMS: architektura
 
 ## Co je Clown CMS
 
-Clown CMS je sada Nette/Doctrine balíčků (`libormatejka/clown-core` +
-addony), vzniklá extrakcí z `collectorboy.cz`. Princip:
+Clown CMS je sada Nette/Doctrine balíčků, vzniklá extrakcí z `collectorboy.cz`.
+Cíl: weby se staví z balíčků, takže jedna změna v balíčku se jedním příkazem
+dostane do všech webů.
 
-- **`clown/core`** = jádro (admin chrome, routing, registry rozšiřitelnosti,
-  core entity User/MediaLibrary). Nezávisí na žádném jiném `clown/*`
-  balíčku.
-- **Addon** = samostatný balíček, který core rozšiřuje přes registry/tagy,
-  nikdy ne přes hardcoded reference. Web si vybírá, které addony chce, jen
-  zápisem do `composer.json` + `config/common.neon`.
-- **Web (site repo)** = konkrétní instalace — `composer.json` s výběrem
-  addonů, `config/` (DI, mapping, parametry), tenký `app/` (router, seed
-  příkaz, případně vlastní presentery/šablony, které core/addon
-  nepokrývají), `assets/` (frontend sestavení).
+| Část | Repozitář | Co dělá |
+|---|---|---|
+| `clown/core` | `clown-core` | Jádro: administrace (presentery, komponenty, layouty, role), front (stránky, menu, náhled, chyby), registry rozšiřitelnosti, entity `User`, `Page`, `Menu`, `MenuItem`, `MediaLibrary`, `Log`, migrace. Nezávisí na žádném jiném `clown/*` balíčku. |
+| `clown/platform` | `clown-platform` | Najde nainstalované addony a zaregistruje je, dodá router, seed, čtení manifestu webpacku, výchozí konfiguraci webu (`config/web.neon`) a `Platform::boot()`. |
+| addony `clown/*` | `clown-<addon>` | Samostatné balíčky (18), které core rozšiřují přes registry a tagy, nikdy přes natvrdo zapsané reference. |
+| `@libormatejka/clown-core-assets` | `clown-core-assets` | npm preset: webpack konfigurace (`createConfig()`), admin JS, Tailwind a závislosti buildu. |
+| `clown/web-skeleton` | `clown-web-skeleton` | Kostra nového webu (`composer create-project`). |
+| `clown-dev` | `clown-dev` | Sdílený Docker (proxy, MariaDB, phpMyAdmin, PHP a Node image) a wrapper `clown` včetně `clown update` a `clown rollout`. |
+| web | např. `clown-web` | Konkrétní instalace: `composer.json` s výběrem addonů, `config/site.neon`, front šablony a styly, vlastní migrace. |
 
-Žádná GraphQL knihovna nikde není — "resolver" je vlastní vzor (rozhraní +
-implementace injektovaná do presenteru), ne GraphQL schema. `clown/generator`
-(generátor request/filter DTO) je **site-specific nástroj, ne součást
-Clown CMS** — `clown-web` ho vůbec nemá, per-content API/CRUD se tam dělá
-přímými Doctrine dotazy (viz "Co zůstává vždy site-specific" níže).
+Web nemá vlastní administraci, Docker, router, seed, mapping entit ani admin
+JS. Administraci může nastavit (konfigurace, zapnuté addony, pořadí menu),
+ale ne přebít: šablony pod `Admin/` core odmítne.
+
+Žádná GraphQL knihovna nikde není: „resolver“ je vlastní vzor (rozhraní +
+implementace injektovaná do presenteru). `clown/generator` (generátor DTO)
+je site-specific nástroj, ne součást Clown CMS.
+
+## Verze a distribuce
+
+- Všechny repozitáře jsou soukromé na `github.com/libormatejka/`. PHP balíčky
+  se instalují přes composer (`repositories` typu `vcs`), npm preset jako
+  `github:` závislost (`#semver:^0.1.1`).
+- Semver v řadě `0.x`: kompatibilní změna zvedne patch (`0.3.4` → `0.3.5`),
+  nekompatibilní minor (`0.4.0`) a s ní se mění omezení (`^0.3` → `^0.4`) v
+  addonech a webech. Vydání = tag `X.Y.Z` na výchozí větvi po zeleném CI.
+- Každý PHP balíček má GitHub CI (PHPUnit, PHPStan level 7, PHP_CodeSniffer)
+  proti nejnovějším vydaným verzím závislostí, s secretem `COMPOSER_AUTH`.
+  Kostra má CI, které z ní postaví web jen s core a se všemi addony.
+- Pořadí vydávání sleduje graf závislostí: core; taxonomy, revisions, cache,
+  front-extras, redirect, blocks, api, webmcp, ai, google-auth,
+  affiliate-shorturl; gallery, portfolio; articles, blog, podcast, post,
+  reviews. Platforma po core.
 
 ## Katalog balíčků
 
-Všechny repozitáře: `github.com/libormatejka/<balíček>`. PHP balíčky se
-instalují přes composer (`composer.json` → `require` + `repositories` typu
-`vcs`), npm asset balíčky jako `github:` git-based závislosti. Stejný
-katalog, stručněji, je i v tomto repu v `README.md`.
-
 ### Core
 
-| Balíček | Namespace | Závisí na | Co dává |
-|---|---|---|---|
-| `clown/core` | `Clown\Core\` | — | Admin chrome (presentery, komponenty, layouty), `AdminMenuRegistry`/`RouteRegistry`/`ContentProviderRegistry`/`TaggableRegistry`/`AdminEntityLinkRegistry`, `TemplateOverrideResolver`, auth extension point (`AuthenticatorPipeline`, `IOAuthLoginProvider`), core entity `User`/`MediaLibrary` + funkční Media Library admin modul (upload, mazání s rollbackem, náhledy — viz níž), `Previewable`/`Loggable` marker rozhraní, `CoreRoutes::admin()`/`front()`. Auditní log (`clown/log` zanikl, je v core): entity `Log` a `LogType` (tabulky `log`, `log_type`), `EntityLogSubscriber` (automaticky loguje create/update/delete entit implementujících `Loggable`), `ManualLogService`/`ManualLogHook` (ruční záznamy, např. přihlášení a odhlášení přes `IManualLogHook`), `AdminAuditHook` (předá HTTP request a přihlášeného uživatele do subscriberu). Admin stránka „Log aktivit“ a karta na dashboardu jsou v tomto webu, ne v core. |
+`clown/core` (`Clown\Core\`) dodává:
+
+- **Administraci**: login (heslo, brute-force ochrana, OAuth přes providery),
+  dashboard s widgety a verzí Clown CMS, stránky, menu a položky menu,
+  uživatele, vlastní profil, Media Library, Log aktivit, Balíčky (verze
+  `clown/*` z `composer.lock` webu).
+- **Role** `admin` a `editor` (`Clown\Core\Auth\Role`, `AdminAuthorizator`):
+  každá položka admin menu (`AdminMenuItem`) nese nejnižší roli, která sekci
+  smí otevřít. Editor spravuje obsah, admin navíc uživatele, log, balíčky a
+  sekce addonů označené `Role::Admin`.
+- **Front**: `Front:Homepage`, `Front:Page` (layouty z `clownCore.pageLayouts`),
+  náhled obsahu (`Front:Preview`), chybové stránky, komponenty `MetaTags`,
+  `Assets`, `TopBar`, `Footer` (obě dostávají `$menuData` a `$webTitle`).
+- **Auditní log**: entity `Log`, `LogType`, `EntityLogSubscriber` (loguje
+  create/update/delete entit s `Loggable`), `ManualLogService`.
+- **Migrace** (`migrations/`) a `Clown\Core\Migration\InitialMigration`
+  (převezme existující databázi) a `VersionComparator` (řadí migrace všech
+  balíčků podle času v názvu třídy).
+- **Rozhraní pro addony**: registry a tagy (viz níže), `EntityMapping`
+  (Doctrine mapping z DI extension), typované hodnoty (`WebTitle`,
+  `MediaLibraryDir`, `MediaSizes`…).
 
 #### Media Library (`Admin:MediaLibrary`, `/admin/media-library/...`)
 
-Portováno z `collectorboy` (`app/Model/Service/{Upload,MediaUpload,MediaDelete,
-ThumbnailGenerate,MediaSession}`), zbaveno GraphQL resolver vrstvy a vazby na
-Category/Tag/Gallery (core na ně nemá tvrdou vazbu — viz komentář u
-`Entity\MediaLibrary::$categoryId`).
+Portováno z `collectorboy`, bez GraphQL vrstvy a bez vazby na
+Category/Tag/Gallery (viz komentář u `Entity\MediaLibrary::$categoryId`).
 
 - **Jednotlivý upload**: `Admin:MediaLibrary:create` → `CreateMediaLibrary`.
 - **Hromadný drag&drop upload**: `Admin:MediaLibrary:createMediaLibraries` →
-  `CreateMediaLibraries` + `MediaUploader` (AJAX signály `uploadFile!`/
-  `getSessionFiles!`/`removeFile!`, soubory dočasně v `www/media/temp/` +
-  PHP session, než se formulář odešle). JS (`MediaUploader.js`,
-  `clown-core-assets`) musí být naimportovaný a inicializovaný v webu
-  (`assets/admin.js`, hledá `#mediaDropZone`) — **balíček sám JS nikam
-  nenapojuje**, to je vždy úkol webu.
-- **Velikosti náhledů**: `clownCore.mediaSizes` (config, libovolné názvy →
-  `{width, height, quality}`), generují se při uploadu do `metaData['sizes']`
-  na entitě. **Gotcha**: `MediaUploader` (hromadný upload) má natvrdo
-  zadrátovaný název `article-thumb` pro náhled v upload-listu (zůstalo
-  z collectorboy) — pokud ho web v `mediaSizes` nedefinuje, spadne to na
-  zobrazení celého originálu (funguje, jen bez zmenšení).
-- **Mazání**: `MediaDeleteService::deleteWithRollback()` — soubory se před
-  smazáním zazálohují do `backup_{id}_{čas}/`, při chybě se vrátí zpět.
-- **Mimo rozsah (vědomě)**: `MediaModal` (JS picker pro výběr obrázku v
-  `PageForm` místo `<select>`) zůstává prázdný stub — JS (`MediaModal.js`)
-  už v `clown-core-assets` existuje, čeká na PHP API endpoint
-  (`/api/v1/media-library...`) a markup, které ještě nikdo nenapsal.
+  `CreateMediaLibraries` + `MediaUploader` (AJAX signály `uploadFile!`,
+  `getSessionFiles!`, `removeFile!`; soubory dočasně ve `www/media/temp/` a
+  v session, než se formulář odešle). JS (`MediaUploader`) inicializuje admin
+  JS presetu (`clown-core-assets/admin/index.js`), web nic nenapojuje.
+- **API pro výběr médií** (`MediaModal`, `GalleryManager`):
+  `api/v1/media-libraries/` a `api/v1/media-library/<id>` v core, ověřuje
+  přihlášení session (`credentials: 'same-origin'`), bez API tokenu.
+- **Velikosti náhledů**: `clownCore.mediaSizes` (libovolné názvy →
+  `{width, height, quality}`), generují se při uploadu do
+  `metaData['sizes']`. Výchozí konfigurace platformy definuje `admin-thumb`
+  a `article-thumb`. `MediaUploader` má natvrdo `article-thumb` pro náhled v
+  seznamu uploadů; bez něj zobrazí originál.
+- **Mazání**: `MediaDeleteService::deleteWithRollback()` soubory před
+  smazáním zazálohuje do `backup_{id}_{čas}/`, při chybě je vrátí.
+
+### Platforma
+
+`clown/platform` (`Clown\Platform\`):
+
+- **Discovery addonů**: čte `vendor/composer/installed.json`, vybere balíčky
+  s `extra.clown`, seřadí je podle grafu závislostí (`require`) a
+  zaregistruje jejich DI extensions. Výběr (zapnuté/vypnuté) se počítá ještě
+  před kompilací kontejneru z `platform.addons` v konfiguraci webu.
+- **Vypnutý addon** se nezaregistruje, ale pod jeho názvem se přidá prázdná
+  extension, takže konfigurační sekce addonu ve webu nevadí.
+- **Migrace**: adresáře migrací zapnutých addonů přidá do doctrine/migrations
+  s `VersionComparator` z core.
+- **Router** (`platform.router: true`): admin routy core, routy addonů
+  (`RouteRegistry`), front core s catch-all na konci.
+- **Seed** `clown:seed`: admin účet (`platform.seed.adminEmail`), stránky
+  O nás / O projektu, hlavní menu.
+- **`clown:assets:entry`**: vygeneruje `assets/.generated/admin-addons.js` s
+  admin JS (`extra.clown.adminEntry`) zapnutých addonů pro webpack.
+- **`addons:list`**: nainstalované addony a jestli jsou zapnuté.
+- **`Platform::boot()`** a `config/web.neon`: Tracy, temp, RobotLoader nad
+  `app/`, `appDir`/`wwwDir` podle kořene webu, výchozí konfigurace všech webů
+  (console, nettrine DBAL/ORM/migrace, `clownCore`, mapping `App\Module`,
+  session, cache, migrace webu `App\Migrations` v `migrations/`).
+- **Pořadí admin menu**: `platform.admin.menuPositions: {<Presenter>: <pozice>}`.
 
 ### Infrastrukturní addony (bez content entity)
 
 | Balíček | Namespace | Závisí na | Co dává |
 |---|---|---|---|
-| `clown/cache` | `Clown\Cache\` | — | `FrontCacheService`/`IFrontCacheService`, `CacheKeys` — generická front cache infrastruktura, bez znalosti konkrétního obsahu. |
-| `clown/revisions` | `Clown\Revisions\` | core | `RevisionInterface`, `AbstractRevisionSubscriber`, `RevisionDiffService`, admin komponenta `Revisions` — revizní mechanismus pro libovolnou entitu. |
-| `clown/front-extras` | `Clown\FrontExtras\` | core | GTM (`GtmEntityProviderRegistry`), StructuredData (`SchemaProviderRegistry`), Shortcode engine (`ShortcodeHandlerRegistry` + 5 obecných handlerů), `SearchBox`. |
-| `clown/api` | `Clown\Api\` | core | `BaseApiPresenter`, `ApiKey`/`ApiLog` entity, `ApiKeyAuthenticator`, admin log listing. Per-content API presentery (Article/Post/Review/...) **nejsou součástí** — viz níže. |
-| `clown/webmcp` | `Clown\WebMcp\` | core | `BaseWebMcpPresenter`, `WebMcpLog` — MCP přes HTTP pro AI nástroje. Per-content presentery opět zůstávají na webu. |
-| `clown/google-auth` | `Clown\GoogleAuth\` | core | `GoogleOAuthLoginProvider` (`IOAuthLoginProvider`) — Google OAuth přihlášení do administrace, vyžaduje reálné credentials z Google Cloud Console (viz `README.md`). |
-| `clown/ai` | `Clown\Ai\` | core | `AiPresenter`, `GeminiApiService` — AI asistent v adminu (meta/perex, gramatika, popisky obrázků). |
+| `clown/cache` (`clownCache`) | `Clown\Cache\` | — | `FrontCacheService`/`IFrontCacheService`, `CacheKeys`: obecná front cache bez znalosti konkrétního obsahu. |
+| `clown/revisions` | `Clown\Revisions\` | core | `RevisionInterface`, `AbstractRevisionSubscriber`, `RevisionDiffService`, admin komponenta `Revisions`. |
+| `clown/front-extras` | `Clown\FrontExtras\` | core | GTM (`GtmEntityProviderRegistry`), strukturovaná data (`SchemaProviderRegistry`), shortcody (`ShortcodeHandlerRegistry` + 5 obecných handlerů), `SearchBox`. **Vyžaduje** `frontExtras.structuredData`. |
+| `clown/api` | `Clown\Api\` | core | `BaseApiPresenter`, entity `ApiKey`/`ApiLog`, `ApiKeyAuthenticator`, admin výpis logu. Citlivý, zapíná se výslovně; vyžaduje `api.pepper`, `api.debugMode`. Per-content API presentery nedává. |
+| `clown/webmcp` (`webMcp`) | `Clown\WebMcp\` | core | `BaseWebMcpPresenter`, `WebMcpLog`: MCP přes HTTP pro AI nástroje. Citlivý, zapíná se výslovně. |
+| `clown/google-auth` (`googleAuth`) | `Clown\GoogleAuth\` | core | `GoogleOAuthLoginProvider`: přihlášení do administrace přes Google. **Vyžaduje** `googleAuth.clientId`, `clientSecret`, `redirectUri`. |
+| `clown/ai` | `Clown\Ai\` | core | `AiPresenter`, `GeminiApiService`, admin JS `AIChat` a kontrola gramatiky. Citlivý; vyžaduje `ai.apiKey`, `ai.imageApiKey`. |
+| `clown/affiliate-shorturl` (`affiliateShortUrl`) | `Clown\AffiliateShortUrl\` | core | Affiliate krátké odkazy s přesměrováním (hook na `Application::onStartup`). |
 
 ### Obsahové addony
 
 | Balíček | Namespace | Závisí na | Entity |
 |---|---|---|---|
-| `clown/taxonomy` | `Clown\Taxonomy\` | core | `Tag`, `Category` + generický admin CRUD. |
-| `clown/gallery` | `Clown\Gallery\` | core, taxonomy | `Gallery`, `GalleryTag`, `GalleryMediaLibrary`. |
-| `clown/redirect` | `Clown\Redirect\` | core | `Redirect` (301/302). |
-| `clown/blocks` | `Clown\Blocks\` | core | `Block` (vlastní HTML/JS vkládaný přes URL/shortcode). |
+| `clown/taxonomy` | `Clown\Taxonomy\` | core | `Tag`, `Category` + obecný admin CRUD. |
+| `clown/gallery` | `Clown\Gallery\` | core, taxonomy | `Gallery`, `GalleryTag`, `GalleryMediaLibrary`; admin JS `GalleryManager`. |
+| `clown/redirect` | `Clown\Redirect\` | core | `Redirect` (301/302, hook na `Application::onStartup`). |
+| `clown/blocks` | `Clown\Blocks\` | core | `Block` (vlastní HTML/JS vkládaný přes URL nebo shortcode). |
 | `clown/articles` | `Clown\Articles\` | core, taxonomy, gallery | `Article`, `ArticleTag`. |
 | `clown/portfolio` | `Clown\Portfolio\` | core, taxonomy | `Portfolio`, `PortfolioTag`. |
 | `clown/podcast` | `Clown\Podcast\` | core, taxonomy, gallery | `Podcast`, `PodcastTag`. |
@@ -105,167 +151,157 @@ Category/Tag/Gallery (core na ně nemá tvrdou vazbu — viz komentář u
 | `clown/post` | `Clown\Post\` | core, taxonomy, gallery, revisions | `Post`, `PostTag`, `PostRevision`. |
 | `clown/reviews` | `Clown\Reviews\` | core, taxonomy, gallery, revisions | `Review`, `ReviewTag`, `ReviewRevision`. |
 
-### Frontend asset balíčky (npm, `github:` git-based závislost)
+Každý addon s entitami má v `migrations/` počáteční migraci.
+
+### Frontend (npm)
 
 | Balíček | Co dává |
 |---|---|
-| `@libormatejka/clown-core-assets` | Tailwind theme/compat (bez site-specific `@source` cest), sdílené admin JS moduly (`AlertCloseButton`, `DataGridColChooser`, `GenerateSlug`, `MediaModal`, `SidebarMenuButton`, `StatusButtonLabelUpdater`, `TableList`, `UserMenuButton`, `TinymceEditor` — vč. všech shortcode toolbar tlačítek). |
-| `@libormatejka/clown-gallery-assets` | `GalleryManager` (multi-select výběr médií do galerie, Create/Update Gallery formuláře). |
-| `@libormatejka/clown-ai-assets` | `AIChat.js` — AI chat asistent v adminu. |
-| `@libormatejka/clown-reviews-assets` | Review box hodnocení na detailu recenze (front). |
+| `@libormatejka/clown-core-assets` | Preset `webpack.js` (`createConfig({ rootDir, entries })`): admin entry (admin JS presetu, vygenerované admin CSS s Tailwindem, admin JS zapnutých addonů), pravidla včetně TinyMCE, manifest do `config/manifest-assets.json`. Nese i závislosti buildu a administrace (webpack, loadery, Tailwind, jQuery, TinyMCE, Nette forms, datagrid); web má v `package.json` jen tento balíček. |
+| `@libormatejka/clown-reviews-assets` | Box hodnocení na detailu recenze (front). |
+| `@libormatejka/clown-gallery-assets`, `@libormatejka/clown-ai-assets` | Nepoužívané: admin JS galerie a AI je od fáze 6 přímo v composer balíčcích (`assets/admin/`). |
 
-Balíčky bez vlastního npm assets (Redirect, Blocks, Taxonomy, Log, Articles,
-Portfolio, Podcast, Blog, Post, Api, WebMcp, GoogleAuth) nemají front/admin
-JS nad rámec toho, co dává `clown-core-assets` + generická admin CRUD
-šablona.
+## Jak addon zapadá do platformy
 
-## Extension points (jak addon rozšiřuje core/jiný addon)
+### `extra.clown` v `composer.json` addonu
 
-Všechny jsou tag-based registry sestavované v `beforeCompile()` dané
-`CompilerExtension` (nikdy v `loadConfiguration()` — v tu chvíli ještě
-nejsou zaregistrované tagy ostatních extensions).
+```json
+"extra": {
+	"clown": {
+		"name": "affiliateShortUrl",
+		"extension": "Clown\\AffiliateShortUrl\\DI\\ClownAffiliateShortUrlExtension",
+		"migrations": {"namespace": "Clown\\AffiliateShortUrl\\Migrations", "path": "migrations"},
+		"adminEntry": "assets/admin/index.js",
+		"enabledByDefault": false
+	}
+}
+```
+
+- `name`: název extension, konfigurační sekce i klíč v `platform.addons`.
+  Nesmí kolidovat s extensions Nette (`cache`, `http`, `security`…).
+- `migrations`, `adminEntry`: volitelné.
+- `enabledByDefault: false`: citlivé addony (`api`, `webMcp`, `ai`).
+- `required: true`: jen `clown/core`.
+
+### Co si addon registruje sám (ve své DI extension)
+
+- Doctrine mapping svých entit: `EntityMapping::register()` v `beforeCompile()`.
+- Admin presentery tagem `clown.presenterFallback` (hodnota = název
+  presenteru, např. `Admin:Blog`); web nepotřebuje forwarding stuby.
+- Položky admin menu (`clown.adminMenuItem`, `AdminMenuItem` s rolí),
+  widgety dashboardu (`clown.dashboardWidget`), routy (`clown.route`).
+- Runtime hooky přes `addSetup` na `Application` (např. přesměrování).
+
+Služby s tagy addon přidává v `loadConfiguration()` (vzor: `ClownBlocksExtension`).
+Registry je sbírají v `beforeCompile()`, nikdy dřív: v `loadConfiguration()`
+ještě nejsou zaregistrované tagy ostatních extensions.
+
+### Extension points core
 
 | Tag (konstanta v `ClownCoreExtension`) | Registry | K čemu |
 |---|---|---|
-| `clown.adminMenuItem` (`TAG_ADMIN_MENU_ITEM`) | `AdminMenuRegistry` | Položky do admin sidebaru. |
-| `clown.route` (`TAG_ROUTE`) | `RouteRegistry` | Vlastní routy (`IRouteFactory::createRoute()`), skládají se před `CoreRoutes::front()` (ta má catch-all `<slug>/`). |
-| `clown.contentProvider` (`TAG_CONTENT_PROVIDER`) | `ContentProviderRegistry` | Generický přístup k libovolné content entitě (`GenericContentProvider`) — používá `Front:Preview` pro dispatch podle typu. |
-| `clown.taggable` (`TAG_TAGGABLE`) | `TaggableRegistry` | Stejné instance jako content provider, navíc pro počty použití štítku v `Admin:Tag`. |
-| `clown.adminEntityLink` (`TAG_ADMIN_ENTITY_LINK`) | `AdminEntityLinkRegistry` | Mapování entity → admin route (`Admin:Log`'s "zobrazit" odkazy). |
-| `clown.authenticator` (`TAG_AUTHENTICATOR`) | `AuthenticatorPipeline` | Vlastní autentikační metody (heslo, API klíč...). |
-| `clown.oauthLoginProvider` (`TAG_OAUTH_LOGIN_PROVIDER`) | `OAuthLoginProviderRegistry` | OAuth providery (`clown/google-auth` se sem registruje). |
+| `clown.adminMenuItem` (`TAG_ADMIN_MENU_ITEM`) | `AdminMenuRegistry` | Položky admin sidebaru včetně role a pozice. |
+| `clown.presenterFallback` (`TAG_PRESENTER_FALLBACK`) | `PresenterFactory` | Presenter addonu pod názvem modulu core (`Admin:X`); obsazený název je chyba. |
+| `clown.dashboardWidget` (`TAG_DASHBOARD_WIDGET`) | `DashboardWidgetRegistry` | Statistiky a karty posledního obsahu na dashboardu, filtrované podle role. |
+| `clown.route` (`TAG_ROUTE`) | `RouteRegistry` | Routy addonů, skládají se před front catch-all `<slug>/`. |
+| `clown.contentProvider` (`TAG_CONTENT_PROVIDER`) | `ContentProviderRegistry` | Obecný přístup k content entitě (`GenericContentProvider`), používá ho `Front:Preview`. |
+| `clown.taggable` (`TAG_TAGGABLE`) | `TaggableRegistry` | Počty použití štítku v `Admin:Tag`. |
+| `clown.adminEntityLink` (`TAG_ADMIN_ENTITY_LINK`) | `AdminEntityLinkRegistry` | Entita → admin route (odkazy „zobrazit“ v logu). |
+| `clown.authenticator` (`TAG_AUTHENTICATOR`) | `AuthenticatorPipeline` | Další způsoby přihlášení (heslo zapíná `clownCore.passwordAuthenticator`). |
+| `clown.oauthLoginProvider` (`TAG_OAUTH_LOGIN_PROVIDER`) | `OAuthLoginProviderRegistry` | OAuth providery (`clown/google-auth`). |
 
-Addon-specific registry (žijí v tom addonu, ne v core, protože řeší
-problém specifický jen pro ten addon):
+Registry v addonech (řeší problém jen toho addonu):
 
-| Tag (v daného addonu `*Extension`) | Registry | Balíček |
+| Tag | Registry | Balíček |
 |---|---|---|
-| `clown.galleryUsageChecker` | `GalleryUsageCheckerRegistry` | `clown/gallery` — "používá tuto galerii nějaký content typ?" před smazáním. |
-| `clown.gtmEntityProvider` | `GtmEntityProviderRegistry` | `clown/front-extras` — GTM data podle presenteru. |
-| `clown.schemaProvider` | `SchemaProviderRegistry` | `clown/front-extras` — StructuredData (JSON-LD) podle typu stránky. |
-| `clown.shortcodeHandler` | `ShortcodeHandlerRegistry` | `clown/front-extras` — dispatch shortcode tagů v obsahu. |
+| `clown.galleryUsageChecker` | `GalleryUsageCheckerRegistry` | `clown/gallery`: používá galerii nějaký obsah? (před smazáním) |
+| `clown.gtmEntityProvider` | `GtmEntityProviderRegistry` | `clown/front-extras`: GTM data podle presenteru |
+| `clown.schemaProvider` | `SchemaProviderRegistry` | `clown/front-extras`: JSON-LD podle typu stránky |
+| `clown.shortcodeHandler` | `ShortcodeHandlerRegistry` | `clown/front-extras`: shortcody v obsahu |
 
-Jednodušší vzor — **nullable autowired rozhraní bez registru**, pro
-"nejvýš jedna implementace na webu": `IArticleCacheInvalidator`/
-`IPostCacheInvalidator`/`IReviewCacheInvalidator` (v `clown/articles`,
-`clown/post`, `clown/reviews`) — addon presenter si je injektuje jako
-`?IXCacheInvalidator $x = null`, web implementuje svůj `XCacheProvider`
-třídou `implements IXCacheInvalidator` a Nette ho autowire-uje bez další
-DI registrace (je jediná implementace).
+Jednodušší vzor pro „nejvýš jednu implementaci na webu“: nullable autowired
+rozhraní bez registru (`IArticleCacheInvalidator`, `IPostCacheInvalidator`,
+`IReviewCacheInvalidator`); web dodá třídu, Nette ji autowiruje.
 
-**Typovaný value object místo raw parametru** — když balíček potřebuje
-skalární site-specific hodnotu (web title, media library dir, API pepper),
-dostane tenký typovaný wrapper registrovaný v core/addonu (`WebTitle`,
-`MediaLibraryDir`, `MediaLibraryPath`, `MediaSizes`, `ApiPepper`,
-`ApiDebugMode`) místo `string`/`Settings` objektu — autowirable odkudkoli
-bez per-konzument registrace.
+Typované hodnoty místo skalárních parametrů (`WebTitle`, `MediaLibraryDir`,
+`MediaLibraryPath`, `MediaSizes`, `ApiPepper`, `ApiDebugMode`): autowirovatelné
+odkudkoli bez registrace u každého konzumenta.
 
-## Jak postavit nový web na Clown CMS (nebo rozšířit tenhle)
+## Web
 
-1. **`composer.json`** — `require` vybraných `clown/*` balíčků + `repositories`
-   blok typu `vcs` pro každý (viz `composer.json` v tomhle repu). Instalace
-   vyžaduje GitHub token s přístupem k `libormatejka/clown-*` (privátní
-   repa) — zapsat do `/root/.composer/auth.json` v PHP kontejneru (neukládá
-   se trvale, po recreate kontejneru znovu).
-2. **`config/common.neon`** — `extensions:` blok s DI extension třídou
-   každého balíčku (`Clown\X\DI\ClownXExtension`), pak jejich konfigurační
-   sekce. `clownCore.passwordAuthenticator: true` zapíná core's vlastní
-   autentikátor (jinak musí web zaregistrovat svůj přes `clown.authenticator`).
-3. **`config/doctrine.neon`** — pro každý balíček s entitou (ne všechny mají)
-   jeden `mapping:` blok ukazující na `vendor/clown/<balíček>/src/Entity`
-   (nettrine/orm neumí mapping cesty sbírat z DI extension sám, musí se
-   psát ručně per balíček).
-4. **Content providery** — pro každý content addon jeden záznam v
-   `services:` (`GenericContentProvider(...)`, tagy `clown.contentProvider`
-   + `clown.taggable`) — bez něj `Front:Preview` pro ten typ vrátí "nejsou
-   na tomto webu nainstalované" a taxonomy admin ho nevidí.
-5. **Router** — `App\Router\RouterFactory::createRouter()` skládá
-   `CoreRoutes::admin()` + `RouteRegistry::createRouteList()` (addon routy)
-   + `CoreRoutes::front()` (catch-all musí být poslední).
-6. **Per-content API/WebMcp/GraphQL presentery** (pokud web potřebuje
-   `/api/v1/articles/` apod.) — vlastní, přímo v `app/Module/Api/...`, viz
-   sekce níže. `clown/api`/`clown/webmcp` je neposkytují.
-7. **Frontend** — `@libormatejka/clown-core-assets` jako npm `github:`
-   závislost (git token stejně jako composer, ale jako git `insteadOf`
-   rewrite v node kontejneru, ne `auth.json`), webpack entry importuje
-   sdílené JS moduly + `TinymceEditor.render()` + `MediaModal`/`GalleryManager`
-   inicializaci podmíněně podle přítomnosti elementu v DOM (viz
-   `assets/admin.js`).
-8. **Seed** — vlastní `App\Model\Command\SeedCommand` (core nemá, protože
-   neví, jaká site-specific data má web chtít).
-9. **Smoke test** — `tools/smoke-test.py` — jednoduchý HTTP klient, loguje
-   se a projde admin stránky, kontroluje i obsah odpovědi (Nette umí
-   vrátit 200 s Tracy screenem při chybě v šabloně).
+Nový web vzniká z kostry (postup v [`POSTUPY.md`](POSTUPY.md)). Obsahuje:
 
-### Co zůstává vždy site-specific (nikdy v core/addonu)
+| Soubor | K čemu |
+|---|---|
+| `composer.json` | `clown/core`, `clown/platform`, vybrané addony; `repositories` všech clown balíčků |
+| `config/site.neon` | název (`WEB.name`), admin e-mail pro seed, `platform.addons`, nastavení addonů |
+| `config/local.neon` | databáze a tajné klíče (zapíše `clown init`, není v gitu) |
+| `app/Bootstrap.php` | `Platform::create($rootDir)->boot([site.neon, local.neon])` |
+| `app/templates/override/Front/` | šablony frontu (allowlist `clownCore.overridable`, výchozí `Front/*`) |
+| `assets/front.js`, `assets/front/css/` | front; `webpack.config.js` předá entry presetu |
+| `migrations/` | migrace jen tohoto webu (`App\Migrations`) |
+| `tools/smoke-test.py` | smoke test veřejných i admin stránek |
 
-- **Per-content GraphQL/API/WebMcp presentery** (Article/Post/Review/...) —
-  `clown/api`/`clown/webmcp` neví nic o content addonech (to by byla
-  obrácená závislost). Jde o přímé `EntityManagerInterface` dotazy (viz
-  `app/Module/Api/{Article,Post,Review,Gallery}/*Presenter.php` v tomhle
-  repu — nejmenší fungující příklad k okopírování pro další content typ).
-- **Forwarding stub** pro každý addon presenter, protože Nette mapuje
-  presenter → třídu per modul ("Admin"/"Front"/"Api"), ne per presenter:
-  `final class XPresenter extends Clown\Y\Admin\XPresenter {}` v
-  `app/Module/Admin/X/XPresenter.php`. Pokud presenter má raw
-  (neautowirovatelný) konstruktorový parametr, web ho musí explicitně
-  zaregistrovat jako službu se jménem argumentem — addon to za web udělat
-  nemůže (viz `AiPresenter`/`GalleryPresenter` v `config/common.neon`).
-- **Cache providery** (`ArticleCacheProvider` apod.) — addon jen definuje
-  rozhraní, implementaci (pokud web cachuje) dodává web.
-- **Branding** (StructuredData domain/social links/organization,
-  `WEB.name`, GTM ID) — vždy DI parametr webu, nikdy baked v balíčku.
+Front jde přepsat i vlastním presenterem se stejným názvem
+(`App\Module\Front\Homepage\HomepagePresenter`). Administraci ne: šablony pod
+`override/Admin/` core v debug režimu odmítne výjimkou, vlastní admin sekce se
+dělá jako addon.
 
-## Důležité provozní detaily (ne kódové, ale nutné znát)
+### Co zůstává vždy na webu
 
-- **GitHub token se nikam trvale neukládá** — composer (`/root/.composer/auth.json`
-  v PHP kontejneru) i npm (`git config --global --add url.*.insteadOf` v
-  node kontejneru) ho ztrácí po recreate kontejneru nebo nové relaci.
-  Token pro composer lze v nouzi přečíst z PHP kontejneru a znovu použít
-  pro node (stejný token, jiný mechanismus zápisu).
-- **`temp/cache` musí být smazaná** po jakékoli změně DI konfigurace nebo
-  přesunu entity mezi namespacy — Nette/Doctrine jinak tiše použije starou
-  zkompilovanou metadata/kontejner (typicky zmatečná chyba, ne jasná shoda
-  s příčinou).
-- **`chmod -R a+rwX temp log`** po `rm -rf temp/cache` jako root uvnitř
-  kontejneru — php-fpm běží jako `www-data`, bez toho 500 "permission
-  denied" na zápis cache.
-- **phpcs vyžaduje `--tab-width=4`** explicitně, jinak false-positive
-  "line indented incorrectly" na každém tab-indented souboru.
-- Balíčky žijí jako samostatné git repozitáře pod `github.com/libormatejka/
-  clown-*`; lokální vývoj typicky přes composer/npm `path`/`vcs` repozitáře
-  mountnuté do kontejnerů (viz `.docker/docker-compose.yml`).
-- **Víceslovné presentery v URL jsou dash-separated, ne camelCase ani
-  lowercase** — `Nette\Application\Routers\Route::path2presenter()` dělá
-  `MediaLibrary` → `media-library` (a zpětně). Generická admin routa
-  (`CoreRoutes::admin()`: `admin/<presenter>/<action>`) tohle řeší
-  automaticky přes `{link}`/`{plink}`, ale při ručním psaní URL (curl,
-  testy) je potřeba `/admin/media-library/`, ne `/admin/medialibrary/`
-  ani `/admin/mediaLibrary/` — jinak `BadRequestException`/404.
-- **`www/media/` musí být writable pro `www-data`** (`chmod -R a+rwX
-  www/media` v PHP kontejneru) — stejný důvod jako `temp`/`log` výš, jinak
-  `Nette\IOException` při prvním uploadu (vytváření `temp/<session>/`
-  podsložky).
-- **PHP image potřebuje `gd` extension** (`docker-php-ext-install gd` +
-  `libjpeg-turbo-dev`/`libpng-dev`/`libwebp-dev`/`freetype-dev` v Dockerfilu)
-  pro `Nette\Utils\Image` — bez něj upload obrázku spadne při generování
-  náhledů (resize).
-- **`webpack.config.js`: TinyMCE content CSS nesmí jít přes
-  `MiniCssExtractPlugin`** — `TinymceEditor.js` (`clown-core-assets`)
-  importuje `tinymce/skins/{ui/oxide,content/default}/content.css` a volá
-  na tom `.toString()` (potřebuje čistý text pro `content_style`, ne
-  extrahovaný CSS modul). Obecné `.css` pravidlo musí tyhle dva soubory
-  `exclude`ovat a mít pro ně vlastní pravidlo `type: 'asset/source'` —
-  jinak `admin.js` spadne na `Cannot read properties of undefined
-  (reading 'toString')` hned při načtení stránky a **celý admin JS
-  (nejen TinyMCE) se tím zastaví**, protože je to synchronní chyba na
-  top-level modulu.
+- **Per-content API/WebMcp presentery** (Article/Post/Review/…):
+  `clown/api` a `clown/webmcp` o content addonech nevědí (obrácená závislost).
+- **Content providery** pro náhled a počty štítků: `GenericContentProvider(...)`
+  v `services:` s tagy `clown.contentProvider` a `clown.taggable`, pokud je
+  web potřebuje.
+- **Cache providery** (`ArticleCacheProvider` apod.): addon dává jen rozhraní.
+- **Branding a přístupové údaje**: `WEB.name`,
+  `frontExtras.structuredData` (doména, organizace, sociální sítě), GTM ID,
+  Google OAuth, API klíče. Vždy konfigurace webu, nikdy v balíčku.
+
+## Rozšíření změny do webů
+
+1. Změna v balíčku → PR → zelené CI → merge → tag (patch při kompatibilní
+   změně).
+2. `clown rollout` v `clown-dev`: pro každý web ze seznamu `sites`
+   `composer update 'clown/*'`, smazání `temp/cache`, migrace, build, smoke
+   test. Souhrn ukáže, které verze se změnily a jestli smoke test prošel.
+3. Změněný `composer.lock` se commitne v každém webu.
+
+Podrobně v [`POSTUPY.md`](POSTUPY.md).
+
+## Provozní detaily
+
+- **Token na privátní balíčky**: composer bere `COMPOSER_AUTH`, `auth.json`
+  webu, nebo (u `clown update`) token přihlášeného `gh`. npm instaluje preset
+  přes git; `clown build` mu předá token v proměnných `GIT_CONFIG_*` (nic na
+  disku). V GitHub Actions musí být checkout s `persist-credentials: false`,
+  jinak hlavička s `GITHUB_TOKEN` přebije token v URL.
+- **`temp/cache`** se musí smazat po změně DI konfigurace nebo přesunu entity
+  (Nette/Doctrine jinak tiše použijí starý kontejner a metadata). `clown
+  update` to dělá sám.
+- **Práva souborů**: kontejner `clown-dev` běží pod uid vývojáře, soubory
+  (`vendor/`, `temp/`, `node_modules/`, `www/media/`) patří jemu. Jen
+  pozůstatky starého Dockeru webu (root) opraví `make fix-perms`.
+- **PHP image** v `clown-dev` má `gd` (náhledy v Media Library) a `intl`.
+- **phpcs** vyžaduje `--tab-width=4`, jinak hlásí odsazení u každého souboru
+  s taby.
+- **Víceslovné presentery v URL jsou s pomlčkou**: `MediaLibrary` →
+  `/admin/media-library/` (ne `medialibrary`, ne `mediaLibrary`).
+- **NEON 3** čte `on`/`off` jako řetězce; platforma je u `platform.addons`
+  převádí.
+- **TinyMCE content CSS** nesmí jít přes `MiniCssExtractPlugin`
+  (`TinymceEditor` volá na importu `.toString()`); preset pro ně má pravidlo
+  `asset/source`. Kdo upravuje `webpack.js` presetu, musí to zachovat, jinak
+  spadne celý admin JS.
+- **`Application::onRequest`** se u neroutovaných cest nevolá; hooky, které
+  mají zachytit i neexistující URL (přesměrování), patří do `onStartup`.
 
 ## Kde hledat víc
 
-- `README.md` (root tohoto repa) — přesné příkazy pro spuštění tohoto
-  konkrétního webu (Docker, composer, npm, seed, smoke test, Google OAuth).
-- `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md` — plný historický
-  log extrakce: proč je co kde (rozhodnutí, zvažované alternativy,
-  objevené bugy, čísla testů u každého kroku). Jen v `collectorboy`
-  repozitáři, konzultovat při nejasnosti "proč to je takhle".
+- [`POSTUPY.md`](POSTUPY.md): nový web, nový addon, vydání a rollout.
+- README v `clown-platform`, `clown-web-skeleton`, `clown-dev` a
+  `clown-core-assets`.
+- [`PLATFORM_ANALYSIS.md`](PLATFORM_ANALYSIS.md) (návrh, proč je co kde) a
+  [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) (postup zavádění, nálezy).
+- `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md`: historie extrakce.
