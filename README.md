@@ -4,8 +4,9 @@ Referenční web postavený jen na **`clown/core`** a `clown/platform`, bez cont
 [`clown/web-skeleton`](https://github.com/libormatejka/clown-web-skeleton); od ní se liší jen názvem a
 nastavením (`config/site.neon`), úvodní stránkou a dokumentací platformy v `docs/`.
 
-Podrobná architektura Clown CMS (extension points, co je vždy site-specific, provozní
-detaily) je v [`docs/CMS_CORE_ARCHITECTURE.md`](docs/CMS_CORE_ARCHITECTURE.md).
+Architektura Clown CMS (balíčky, platforma, extension points, provozní detaily) je v
+[`docs/CMS_CORE_ARCHITECTURE.md`](docs/CMS_CORE_ARCHITECTURE.md), postupy (nový web, nový addon,
+vydání změny a `clown rollout`) v [`docs/POSTUPY.md`](docs/POSTUPY.md).
 
 Co je nainstalované:
 
