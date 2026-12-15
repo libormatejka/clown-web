@@ -1,12 +1,7 @@
-> **Primární verze dokumentu.** Do zavedení platformy (`clown/platform`,
-> prosinec 2026) žil dokument v `collectorboy/docs/CMS_CORE_ARCHITECTURE.md`,
-> kde extrakce Clown CMS probíhala. Tamní kopie popisuje stav před platformou
-> (ruční `extensions:`, mapping v `doctrine.neon`, forwarding stuby, admin JS
-> ve webu) a dál se neaktualizuje. Den po dni historie extrakce je v
-> `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md`, návrh platformy v
-> [`PLATFORM_ANALYSIS.md`](PLATFORM_ANALYSIS.md) a postup jejího zavádění v
-> [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md). Postupy krok za krokem jsou v
-> [`POSTUPY.md`](POSTUPY.md).
+> Jak systém funguje a proč je postavený takhle. Postupy krok za krokem jsou v
+> [`POSTUPY.md`](POSTUPY.md), rozcestník v [`README.md`](README.md). Kopie
+> tohoto dokumentu v `collectorboy` popisuje stav před platformou a
+> neaktualizuje se.
 
 # Clown CMS: architektura
 
@@ -346,6 +341,25 @@ dělá jako addon.
   `frontExtras.structuredData` (doména, organizace, sociální sítě), GTM ID,
   Google OAuth, API klíče. Vždy konfigurace webu, nikdy v balíčku.
 
+## Migrace
+
+- Schéma zakládají migrace balíčků: `clown/core` i každý addon s entitami má v
+  `migrations/` počáteční migraci. Web má v `migrations/` jen své vlastní
+  (`App\Migrations`). Platforma přidá adresáře migrací zapnutých addonů sama.
+- `VersionComparator` z core řadí migrace všech balíčků podle časové značky v
+  názvu třídy (bez namespace). Bez něj by na čisté databázi běžela migrace
+  `article` před `gallery` a spadla na cizím klíči. Nová migrace balíčku proto
+  musí mít časovou značku pozdější než migrace balíčků, na které odkazuje.
+- `InitialMigration`: na čisté databázi založí tabulky; databázi, kde už jsou
+  **všechny** tabulky migrace, převezme bez SQL a zapíše se jako provedená; při
+  části tabulek skončí chybou a nic nezmění. (`skipIf` nestačí: přeskočenou
+  migraci `doctrine/migrations` nezapíše.)
+- Počáteční migrace jsou po nasazení prvního produkčního webu zmrazené, oprava
+  jde jen další migrací.
+- Vypnutý addon nechá tabulky i data. `migrations:diff` a `orm:schema-tool:update`
+  je pak navrhnou smazat (entity nejsou zaregistrované); takové návrhy z migrace
+  webu vyškrtnout.
+
 ## Rozšíření změny do webů
 
 1. Změna v balíčku → PR → zelené CI → merge → tag (patch při kompatibilní
@@ -384,11 +398,49 @@ Podrobně v [`POSTUPY.md`](POSTUPY.md).
 - **`Application::onRequest`** se u neroutovaných cest nevolá; hooky, které
   mají zachytit i neexistující URL (přesměrování), patří do `onStartup`.
 
+## Rozhodnutí a jejich důvody
+
+| Rozhodnutí | Proč | Kdy změnit |
+|---|---|---|
+| Společný kód v balíčcích, web jen nastavení a vzhled | Weby dřív byly kopie (46 z 51 souborů stejných); oprava se musela dělat v každém. | — |
+| Core nezávisí na žádném addonu ani na Dockeru a buildu | Core jde použít samo; obrácená závislost by svázala všechno se vším. | — |
+| Admin addonu patří k addonu, ne do platformy | Addon s entitou musí jít použít bez zásahu do platformy. | — |
+| Discovery addonů z `installed.json` s možností vypnutí | Po `composer require` netřeba měnit kód; vypnutí brání tomu, aby tranzitivní addon bez vědomí webu přidal sekce do administrace. | — |
+| Citlivé addony (`api`, `webMcp`, `ai`) jsou po instalaci vypnuté | Zpřístupňují data ven nebo volají placené služby. | — |
+| Administraci web nepřebíjí | Admin má být ve všech webech stejný; jinak se rozejde a oprava se nedostane všude. | — |
+| Dvě role, `admin` a `editor` | Do administrace chodí další lidé; jemnější model jde přidat později bez přepisu. | Až bude potřeba víc rolí. |
+| Samostatný `clown/web-skeleton` místo šablony v platformě | Composer balíček nemůže být zároveň knihovna a šablona projektu. Kostra je tenká, logika je v platformě. | — |
+| Admin build ve webu (preset v `clown-core-assets`, varianta A) | Web potřebuje Node kvůli vlastnímu frontu; hotový admin bundle (B) by Node neodstranil. Admin CSS se všemi addony je jen o 5 % větší. | Až bude web bez vlastního JS a CSS. |
+| Admin JS addonu v jeho composer balíčku | Odpadá druhý správce balíčků a samostatné npm repozitáře. | — |
+| Docker v `clown-dev` (checkout, `git pull`), ne publikovaný image | Pro lokální vývoj stačí; image potřebuje registry a CI. | Při produkčním nasazení v Dockeru. |
+| Verze `0.x` (od `0.1.0`), `1.0.0` až po ustálení API | Platforma přinesla několik nekompatibilních změn core; `0.x` to říká otevřeně. | Až se API core ustálí. |
+| Bez privátního composer zdroje (`vcs` repozitáře + token) | Kostra má `repositories` všech balíčků, token se řeší jednou. | Až bude webů víc (Private Packagist, Satis). |
+| Rollout příkazem `clown rollout`, ne Dependabot/Renovate | Wrapper už úkoly v kontejneru webu spouští, rollout je jejich posloupnost. | Až budou mít weby CI a produkční nasazení. |
+| `url-shortener` se na kostru nepřevádí (archivován) | Rozhodnutí vlastníka 2026-12-15. | — |
+
+## Rizika a známá omezení
+
+- **Chyba v platformě nebo core se projeví ve všech webech najednou.** Proto
+  CI balíčků, CI kostry (týdně i se všemi addony) a smoke test při rolloutu.
+- **Kostra po vytvoření webu zastarává**: web se s ní nesynchronizuje. Proto je
+  tenká a logika je v platformě.
+- **Neviditelná registrace se hůř ladí.** `php bin/console addons:list` ukáže,
+  které addony jsou nainstalované a zapnuté; po změně konfigurace smazat
+  `temp/cache`.
+- **Addony s povinným nastavením** (`front-extras`, `google-auth`, `api`, `ai`)
+  bez něj web nesestaví; chyba Nette je srozumitelná, vzor nastavení je v
+  `.github/ci/all-addons.neon` kostry.
+- **`clown-dev` je samostatný repozitář**: nový vývojář ho instaluje navíc a
+  aktualizuje zvlášť (`git pull`), ne přes composer.
+- **CI kostry**: vestavěný PHP server občas spadne na prvním požadavku, který
+  kompiluje DI kontejner; workflow web před smoke testem zahřeje a server
+  případně spustí znovu.
+
 ## Kde hledat víc
 
-- [`POSTUPY.md`](POSTUPY.md): nový web, nový addon, vydání a rollout.
-- README v `clown-platform`, `clown-web-skeleton`, `clown-dev` a
-  `clown-core-assets`.
-- [`PLATFORM_ANALYSIS.md`](PLATFORM_ANALYSIS.md) (návrh, proč je co kde) a
-  [`PLATFORM_PLAN.md`](PLATFORM_PLAN.md) (postup zavádění, nálezy).
+- [`POSTUPY.md`](POSTUPY.md): instalace, nový web, nový addon, vydání a rollout.
+- README v `clown-platform`, `clown-web-skeleton` a `clown-dev`.
+- Návrh a plán zavádění platformy: v historii gitu
+  (`docs/PLATFORM_ANALYSIS.md`, `docs/PLATFORM_PLAN.md`, odstraněné po
+  dokončení 2026-12-15).
 - `collectorboy/docs/archive/CMS_CORE_MIGRATION_PLAN.md`: historie extrakce.
